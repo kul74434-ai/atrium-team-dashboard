@@ -1,0 +1,873 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Search,
+  Bell,
+  ChevronRight,
+  Check,
+  CheckCircle2,
+  Plus,
+  ListChecks,
+} from 'lucide-react';
+import {
+  createInitialTasks,
+  formatDueLabel,
+  formatRussianTodayHeader,
+  getLocalDateStr,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_PROJECTS,
+  MemberId,
+  NavSection,
+  PRIORITY_META,
+  ProjectItem,
+  STATUS_META,
+  TaskItem,
+  TEAM_MEMBERS,
+  TeamNotification,
+} from './data/teamData';
+import { Sidebar } from './components/Sidebar';
+import { PortraitAvatar } from './components/Avatars';
+import {
+  OnTimeSlaCard,
+  TeamPulseCard,
+  WeeklyTasksChart,
+} from './components/Charts';
+import { CommandPalette } from './components/CommandPalette';
+import { NotificationsPopover } from './components/NotificationsPopover';
+import { CreateProjectModal, CreateTaskModal } from './components/CreateTaskModal';
+import { TaskDetailDrawer } from './components/TaskDetailDrawer';
+import { SecondaryViews } from './components/SecondaryViews';
+
+const STORAGE_TASKS_KEY = 'atrium_team_tasks_v1';
+const STORAGE_PROJECTS_KEY = 'atrium_team_projects_v1';
+
+interface ToastState {
+  id: string;
+  title: string;
+  subtitle: string;
+  undoTask?: TaskItem;
+}
+
+function loadStoredTasks(): TaskItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_TASKS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return createInitialTasks();
+}
+
+function loadStoredProjects(): ProjectItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_PROJECTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // fallback
+  }
+  return INITIAL_PROJECTS;
+}
+
+export function App() {
+  const [activeSection, setActiveSection] = useState<NavSection>('today');
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [heroFilterMember, setHeroFilterMember] = useState<'all' | MemberId>('all');
+
+  const [tasks, setTasks] = useState<TaskItem[]>(loadStoredTasks);
+  const [projects, setProjects] = useState<ProjectItem[]>(loadStoredProjects);
+  const [notifications, setNotifications] = useState<TeamNotification[]>(INITIAL_NOTIFICATIONS);
+
+  const [completingIds, setCompletingIds] = useState<Record<string, boolean>>({});
+  const [collapsingIds, setCollapsingIds] = useState<Record<string, boolean>>({});
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+
+  const [newTaskModal, setNewTaskModal] = useState<{
+    open: boolean;
+    projectId?: string;
+    assigneeId?: MemberId;
+  }>({ open: false });
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_TASKS_KEY, JSON.stringify(tasks));
+    } catch {
+      // ignore quota errors
+    }
+  }, [tasks]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_PROJECTS_KEY, JSON.stringify(projects));
+    } catch {
+      // ignore quota errors
+    }
+  }, [projects]);
+
+  const showToast = useCallback((next: ToastState) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast(next);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 5200);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setNotifOpen(false);
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const selectedTask = useMemo(
+    () => tasks.find((t) => t.id === selectedTaskId) ?? null,
+    [tasks, selectedTaskId]
+  );
+
+  const todayHeader = useMemo(() => formatRussianTodayHeader(), []);
+  const todayStr = getLocalDateStr(0);
+
+  // Active tasks sorted by overdue -> priority -> dueDate
+  const activeTasksSorted = useMemo(() => {
+    return tasks
+      .filter((t) => t.status !== 'done')
+      .sort((a, b) => {
+        const aOverdue = a.dueDate < todayStr ? 0 : 1;
+        const bOverdue = b.dueDate < todayStr ? 0 : 1;
+        if (aOverdue !== bOverdue) return aOverdue - bOverdue;
+        const pDiff = PRIORITY_META[a.priority].rank - PRIORITY_META[b.priority].rank;
+        if (pDiff !== 0) return pDiff;
+        return a.dueDate.localeCompare(b.dueDate);
+      });
+  }, [tasks, todayStr]);
+
+  const filteredTodayTasks = useMemo(() => {
+    if (heroFilterMember === 'all') return activeTasksSorted;
+    return activeTasksSorted.filter((t) => t.assigneeId === heroFilterMember);
+  }, [activeTasksSorted, heroFilterMember]);
+
+  const visibleTodayTasks = filteredTodayTasks.slice(0, 5);
+
+  const urgentOrTodayCount = useMemo(
+    () =>
+      activeTasksSorted.filter(
+        (t) => t.dueDate <= todayStr || t.priority === 'urgent'
+      ).length,
+    [activeTasksSorted, todayStr]
+  );
+
+  const dueTodaySchedule = useMemo(() => {
+    return activeTasksSorted
+      .filter((t) => t.dueDate <= todayStr)
+      .slice(0, 3);
+  }, [activeTasksSorted, todayStr]);
+
+  const unreadNotifCount = notifications.filter((n) => n.unread).length;
+
+  // Complete task with Atrium emerald morph + smooth collapse + dark undo toast
+  const handleCompleteTask = useCallback(
+    (task: TaskItem) => {
+      if (completingIds[task.id]) return;
+
+      const snapshot: TaskItem = { ...task };
+      const assignee = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+
+      setCompletingIds((prev) => ({ ...prev, [task.id]: true }));
+
+      window.setTimeout(() => {
+        setCollapsingIds((prev) => ({ ...prev, [task.id]: true }));
+      }, 500);
+
+      window.setTimeout(() => {
+        const elapsedHrs = Math.max(
+          0.5,
+          Math.min(
+            12,
+            Number(
+              (
+                (Date.now() - new Date(task.createdAt).getTime()) /
+                (1000 * 60 * 60)
+              ).toFixed(1)
+            )
+          )
+        );
+
+        setTasks((prev) =>
+          prev.map((t) =>
+            t.id === task.id
+              ? {
+                  ...t,
+                  status: 'done',
+                  completedAt: new Date().toISOString(),
+                  durationHours: t.durationHours ?? Math.min(elapsedHrs, 4.2),
+                  subtasks: t.subtasks.map((s) => ({ ...s, done: true })),
+                }
+              : t
+          )
+        );
+        setCompletingIds((prev) => {
+          const copy = { ...prev };
+          delete copy[task.id];
+          return copy;
+        });
+        setCollapsingIds((prev) => {
+          const copy = { ...prev };
+          delete copy[task.id];
+          return copy;
+        });
+
+        showToast({
+          id: `toast-${task.id}-${Date.now()}`,
+          title: `Задача выполнена · ${assignee.name}`,
+          subtitle: task.title,
+          undoTask: snapshot,
+        });
+      }, 780);
+    },
+    [completingIds, showToast]
+  );
+
+  const handleUndoToast = useCallback(() => {
+    if (!toast?.undoTask) return;
+    const restored = toast.undoTask;
+    setTasks((prev) => prev.map((t) => (t.id === restored.id ? restored : t)));
+    setToast(null);
+  }, [toast]);
+
+  const handleCreateTask = useCallback(
+    (newTask: TaskItem) => {
+      setTasks((prev) => [newTask, ...prev]);
+      const assignee = TEAM_MEMBERS.find((m) => m.id === newTask.assigneeId)!;
+      showToast({
+        id: `toast-new-${newTask.id}`,
+        title: `Задача поставлена · ${assignee.name}`,
+        subtitle: newTask.title,
+      });
+    },
+    [showToast]
+  );
+
+  const handleCreateProject = useCallback(
+    (proj: ProjectItem) => {
+      setProjects((prev) => [...prev, proj]);
+      setActiveProjectId(proj.id);
+      setActiveSection('projects');
+      showToast({
+        id: `toast-proj-${proj.id}`,
+        title: `Проект «${proj.name}» создан`,
+        subtitle: 'Теперь можно добавлять в него задачи команды',
+      });
+    },
+    [showToast]
+  );
+
+  const handleUpdateTask = useCallback((updated: TaskItem) => {
+    setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+  }, []);
+
+  const handleDeleteTask = useCallback(
+    (taskId: string) => {
+      setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      showToast({
+        id: `toast-del-${Date.now()}`,
+        title: 'Задача удалена',
+        subtitle: 'Список и метрики обновлены',
+      });
+    },
+    [showToast]
+  );
+
+  const handleReassignTask = useCallback(
+    (taskId: string, assigneeId: MemberId) => {
+      const member = TEAM_MEMBERS.find((m) => m.id === assigneeId)!;
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, assigneeId } : t))
+      );
+      showToast({
+        id: `toast-assign-${Date.now()}`,
+        title: `Исполнитель изменён: ${member.name}`,
+        subtitle: 'Задача перенесена в колонку участника',
+      });
+    },
+    [showToast]
+  );
+
+  const handleResetDemoData = useCallback(() => {
+    localStorage.removeItem(STORAGE_TASKS_KEY);
+    localStorage.removeItem(STORAGE_PROJECTS_KEY);
+    setTasks(createInitialTasks());
+    setProjects(INITIAL_PROJECTS);
+    setNotifications(INITIAL_NOTIFICATIONS);
+    setActiveProjectId(null);
+    setActiveSection('today');
+    showToast({
+      id: `toast-reset-${Date.now()}`,
+      title: 'Демо-данные восстановлены',
+      subtitle: 'Исходные проекты и задачи Оли, Алины и Вити загружены',
+    });
+  }, [showToast]);
+
+  const handleClickNotification = useCallback((n: TeamNotification) => {
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item))
+    );
+    setNotifOpen(false);
+    if (n.linkedTaskId) {
+      setSelectedTaskId(n.linkedTaskId);
+    }
+  }, []);
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex bg-[#F7F7FC] text-[#17162E]">
+      {/* Left Deep Indigo Sidebar */}
+      <Sidebar
+        activeSection={activeSection}
+        activeProjectId={activeProjectId}
+        tasks={tasks}
+        projects={projects}
+        onSelectSection={(sec) => {
+          setActiveSection(sec);
+          setActiveProjectId(null);
+        }}
+        onSelectProject={(projId) => {
+          setActiveProjectId(projId);
+          setActiveSection('projects');
+        }}
+        onOpenNewProject={() => setNewProjectOpen(true)}
+      />
+
+      {/* Right Main Canvas */}
+      <main className="flex-1 h-full overflow-y-auto relative">
+        <div className="max-w-[1260px] mx-auto px-6 lg:px-7 pt-4 pb-6">
+          {/* Top Header Bar */}
+          <header className="relative z-40 flex items-center justify-between gap-4 mb-4">
+            <div>
+              <div className="text-[10.5px] font-semibold tracking-[0.09em] text-[#8B8AA3] uppercase">
+                {todayHeader.eyebrow}
+              </div>
+              <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#16152B] leading-tight mt-0.5">
+                Пульт команды
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {/* Search / Command Palette Trigger */}
+              <button
+                onClick={() => {
+                  setNotifOpen(false);
+                  setCommandOpen(true);
+                }}
+                className="w-[210px] sm:w-[258px] h-[36px] px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-between gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Search
+                    size={14}
+                    className="text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
+                  />
+                  <span className="text-[12.5px] truncate">Найти задачу или проект</span>
+                </span>
+                <kbd className="px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold text-[#8A89A2] bg-[#F5F5FA] border border-[#E7E7F2] shrink-0">
+                  ⌘K
+                </kbd>
+              </button>
+
+              {/* Primary + Новая задача button */}
+              <button
+                onClick={() =>
+                  setNewTaskModal({
+                    open: true,
+                    projectId: activeProjectId ?? undefined,
+                    assigneeId: heroFilterMember === 'all' ? undefined : heroFilterMember,
+                  })
+                }
+                className="h-[36px] px-3.5 rounded-full bg-[#6355E8] hover:bg-[#5345D8] text-white text-[12.5px] font-semibold shadow-[0_4px_14px_rgba(99,85,232,0.32)] flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+              >
+                <Plus size={14} strokeWidth={2.6} />
+                <span>Новая задача</span>
+              </button>
+
+              {/* Notification Bell */}
+              <div className="relative">
+                <button
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Уведомления"
+                  className={`w-[36px] h-[36px] rounded-full bg-white border flex items-center justify-center transition-all cursor-pointer relative ${
+                    notifOpen
+                      ? 'border-[#6355E8] text-[#6355E8] ring-3 ring-[#6355E8]/12'
+                      : 'border-[#E7E7F3] text-[#5B5A73] hover:border-[#CFCBF4] hover:text-[#17162E]'
+                  }`}
+                >
+                  <Bell size={16} strokeWidth={1.9} />
+                  {unreadNotifCount > 0 && (
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#6355E8] ring-2 ring-white" />
+                  )}
+                </button>
+
+                <NotificationsPopover
+                  open={notifOpen}
+                  notifications={notifications}
+                  onClose={() => setNotifOpen(false)}
+                  onMarkAllRead={() =>
+                    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+                  }
+                  onClickItem={handleClickNotification}
+                />
+              </div>
+            </div>
+          </header>
+
+          {/* Main Dashboard vs Sub-views */}
+          {activeSection !== 'today' || activeProjectId !== null ? (
+            <SecondaryViews
+              section={activeSection}
+              activeProjectId={activeProjectId}
+              tasks={tasks}
+              projects={projects}
+              completingIds={completingIds}
+              onSelectTask={(task) => setSelectedTaskId(task.id)}
+              onCompleteTask={handleCompleteTask}
+              onReassignTask={handleReassignTask}
+              onOpenNewTask={(opts) => setNewTaskModal({ open: true, ...opts })}
+              onBackToday={() => {
+                setActiveSection('today');
+                setActiveProjectId(null);
+              }}
+              onResetDemoData={handleResetDemoData}
+            />
+          ) : (
+            <div className="space-y-3.5">
+              {/* HERO: Сводка команды + 3 карточки участников (Оля, Алина, Витя) */}
+              <section
+                className="atrium-hero-banner rounded-[18px] px-5 py-4 text-white shadow-[0_14px_34px_-14px_rgba(44,35,126,0.45)] animate-fade-slide-up"
+                style={{ animationDelay: '30ms' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-[#C8C3FA]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#B2A9FF]" />
+                    <span>СВОДКА КОМАНДЫ · СЕГОДНЯ</span>
+                  </div>
+                  {heroFilterMember !== 'all' && (
+                    <button
+                      onClick={() => setHeroFilterMember('all')}
+                      className="text-[11px] font-medium text-[#E0DCFF] hover:text-white underline cursor-pointer"
+                    >
+                      Показать всех
+                    </button>
+                  )}
+                </div>
+
+                <h2 className="mt-1.5 text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] leading-snug">
+                  <span className="text-white">
+                    {activeTasksSorted.length} задач в работе.{' '}
+                  </span>
+                  <span className="text-[#DCD7FF] font-medium">
+                    {urgentOrTodayCount > 0
+                      ? `${urgentOrTodayCount} со сроком сегодня или срочные.`
+                      : 'Все срочные задачи закрыты.'}
+                  </span>
+                </h2>
+
+                {/* 3 Glassmorphic Team Member Cards: Оля, Алина, Витя */}
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {TEAM_MEMBERS.map((member) => {
+                    const mActive = activeTasksSorted.filter((t) => t.assigneeId === member.id);
+                    const mSubs = mActive.flatMap((t) => t.subtasks);
+                    const mSubsDone = mSubs.filter((s) => s.done).length;
+                    const topTask = mActive[0];
+                    const isSelected = heroFilterMember === member.id;
+
+                    return (
+                      <button
+                        key={member.id}
+                        onClick={() =>
+                          setHeroFilterMember((prev) =>
+                            prev === member.id ? 'all' : member.id
+                          )
+                        }
+                        className={`text-left flex items-center gap-3 px-3 py-2.5 rounded-xl border backdrop-blur-md transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-white/[0.24] border-white/40 ring-1 ring-white/30'
+                            : 'bg-white/[0.11] hover:bg-white/[0.17] border-white/[0.14]'
+                        }`}
+                      >
+                        <PortraitAvatar
+                          person={member.avatarKey}
+                          size={34}
+                          className="ring-white/25"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[13px] font-semibold text-white truncate">
+                              {member.name} · {mActive.length}{' '}
+                              {mActive.length === 1
+                                ? 'задача'
+                                : mActive.length >= 2 && mActive.length <= 4
+                                ? 'задачи'
+                                : 'задач'}
+                            </span>
+                            <span className="text-[10.5px] font-semibold text-[#E2DDFF] shrink-0">
+                              {mSubsDone}/{mSubs.length} шагов
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#D7D2FF]/85 truncate mt-0.5">
+                            {topTask ? topTask.title : 'Все задачи выполнены'}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* MAIN 2-COLUMN BENTO GRID */}
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_336px] gap-3.5 items-start">
+                {/* LEFT COLUMN: Active Tasks Queue + Bottom 2 Charts */}
+                <div className="space-y-3.5 min-w-0">
+                  {/* Активные задачи Card */}
+                  <section
+                    className="card-surface rounded-2xl px-5 py-4 animate-fade-slide-up"
+                    style={{ animationDelay: '80ms' }}
+                  >
+                    <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h2 className="text-[15.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
+                            Активные задачи
+                          </h2>
+                          <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[11.5px] font-semibold bg-[#F2F0FF] text-[#6355E8] tabular-nums">
+                            {filteredTodayTasks.length}
+                          </span>
+                        </div>
+                        <p className="text-[12px] text-[#83829A] mt-0.5">
+                          По приоритету и срокам. Нажмите на задачу, чтобы управлять подзадачами.
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {/* Inline member quick filter */}
+                        <div className="hidden sm:flex items-center bg-[#F4F4FA] p-0.5 rounded-full">
+                          <button
+                            onClick={() => setHeroFilterMember('all')}
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                              heroFilterMember === 'all'
+                                ? 'bg-white text-[#17162E] shadow-2xs'
+                                : 'text-[#73728A] hover:text-[#17162E]'
+                            }`}
+                          >
+                            Все
+                          </button>
+                          {TEAM_MEMBERS.map((m) => (
+                            <button
+                              key={m.id}
+                              onClick={() => setHeroFilterMember(m.id)}
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                                heroFilterMember === m.id
+                                  ? 'bg-white text-[#6355E8] shadow-2xs'
+                                  : 'text-[#73728A] hover:text-[#17162E]'
+                              }`}
+                            >
+                              {m.name}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          onClick={() => setActiveSection('tasks')}
+                          className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#6C6B84] hover:text-[#6355E8] transition-colors shrink-0 cursor-pointer"
+                        >
+                          <span>Все {activeTasksSorted.length}</span>
+                          <ChevronRight size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {visibleTodayTasks.length === 0 ? (
+                      <div className="py-9 text-center">
+                        <div className="w-11 h-11 rounded-full bg-[#ECFDF5] text-[#10B981] flex items-center justify-center mx-auto">
+                          <CheckCircle2 size={22} />
+                        </div>
+                        <div className="mt-2.5 text-[14.5px] font-semibold text-[#17162E]">
+                          Все задачи выполнены
+                        </div>
+                        <p className="mt-1 text-[12.5px] text-[#83829A]">
+                          Поставьте новую задачу для Оли, Алины или Вити.
+                        </p>
+                        <button
+                          onClick={() => setNewTaskModal({ open: true })}
+                          className="mt-3.5 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12px] font-semibold bg-[#6355E8] text-white hover:bg-[#5345D8] cursor-pointer"
+                        >
+                          <Plus size={13} />
+                          Поставить задачу
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#F2F2F8]">
+                        {visibleTodayTasks.map((task) => {
+                          const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                          const project = projects.find((p) => p.id === task.projectId);
+                          const due = formatDueLabel(task.dueDate, task.dueTime);
+                          const doneSubs = task.subtasks.filter((s) => s.done).length;
+                          const totalSubs = task.subtasks.length;
+                          const isReadyForDone =
+                            task.status === 'review' || (totalSubs > 0 && doneSubs === totalSubs);
+                          const isCompleting = Boolean(completingIds[task.id]);
+                          const isCollapsing = Boolean(collapsingIds[task.id]);
+
+                          return (
+                            <div
+                              key={task.id}
+                              className={`transition-all duration-300 ease-out overflow-hidden ${
+                                isCollapsing
+                                  ? 'max-h-0 opacity-0 -translate-y-1 py-0 border-transparent'
+                                  : 'max-h-[84px] opacity-100 py-2'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-3 rounded-xl -mx-2 px-2 py-0.5 hover:bg-[#FAF9FE] transition-colors">
+                                {/* Left info */}
+                                <div
+                                  onClick={() => setSelectedTaskId(task.id)}
+                                  className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                                >
+                                  <PortraitAvatar person={member.avatarKey} size={35} />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-[13.5px] font-semibold text-[#17162E] truncate leading-snug">
+                                      {task.title}
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
+                                      <span className="font-medium text-[#54536E]">
+                                        {member.name}
+                                      </span>
+                                      <span>·</span>
+                                      <span className="truncate">{project?.name}</span>
+                                      <span
+                                        className={`inline-flex items-center gap-1 px-2 py-[1px] rounded-full text-[10.5px] font-semibold shrink-0 ${
+                                          PRIORITY_META[task.priority].pillClass
+                                        }`}
+                                      >
+                                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                                        {PRIORITY_META[task.priority].label}
+                                      </span>
+                                      {totalSubs > 0 && (
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-[1px] rounded-md bg-[#F4F4FA] text-[#5F5E78] text-[10.5px] font-medium shrink-0">
+                                          <ListChecks size={11} className="text-[#6355E8]" />
+                                          {doneSubs}/{totalSubs}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Right deadline + action */}
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <span
+                                    className={`text-[11.5px] font-semibold tabular-nums text-right ${
+                                      due.isOverdue
+                                        ? 'text-[#E11D48]'
+                                        : due.isToday
+                                        ? 'text-[#6355E8]'
+                                        : 'text-[#8C8BA3]'
+                                    }`}
+                                  >
+                                    {due.text}
+                                  </span>
+
+                                  {isReadyForDone ? (
+                                    <button
+                                      onClick={() => handleCompleteTask(task)}
+                                      disabled={isCompleting}
+                                      className={`min-w-[84px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                                        isCompleting
+                                          ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
+                                          : 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
+                                      }`}
+                                    >
+                                      {isCompleting ? (
+                                        <>
+                                          <Check size={13} strokeWidth={2.7} />
+                                          Готово
+                                        </>
+                                      ) : (
+                                        'Принять'
+                                      )}
+                                    </button>
+                                  ) : (
+                                    <button
+                                      onClick={() => setSelectedTaskId(task.id)}
+                                      className="min-w-[84px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD] transition-all cursor-pointer"
+                                    >
+                                      Открыть
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Bottom Analytics Row: Выполнено задач · 7 дней + Выполнение в срок */}
+                  <div
+                    className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.34fr)_minmax(0,1fr)] gap-3.5 animate-fade-slide-up"
+                    style={{ animationDelay: '150ms' }}
+                  >
+                    <WeeklyTasksChart
+                      tasks={tasks}
+                      onOpenAnalytics={() => setActiveSection('analytics')}
+                    />
+                    <OnTimeSlaCard tasks={tasks} />
+                  </div>
+                </div>
+
+                {/* RIGHT COLUMN: Дедлайны сегодня + Пульс команды (вкл. Время до выполнения задач) */}
+                <div
+                  className="space-y-3.5 animate-fade-slide-up"
+                  style={{ animationDelay: '115ms' }}
+                >
+                  {/* Дедлайны сегодня Card */}
+                  <section className="card-surface rounded-2xl px-5 py-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-[14.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
+                        Дедлайны сегодня
+                      </h3>
+                      <span className="text-[11.5px] font-medium text-[#8C8BA3]">
+                        {todayHeader.shortDate}
+                      </span>
+                    </div>
+
+                    {dueTodaySchedule.length === 0 ? (
+                      <div className="py-4 text-center text-[12.5px] text-[#83829A]">
+                        На сегодня горящих сроков нет
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {dueTodaySchedule.map((task) => {
+                          const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                          const proj = projects.find((p) => p.id === task.projectId);
+                          const due = formatDueLabel(task.dueDate, task.dueTime);
+                          return (
+                            <button
+                              key={task.id}
+                              onClick={() => setSelectedTaskId(task.id)}
+                              className="w-full text-left flex items-center gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-[#FAF9FE] transition-colors cursor-pointer group"
+                            >
+                              <span
+                                className={`text-[11px] font-semibold shrink-0 tabular-nums w-[48px] ${
+                                  due.isOverdue ? 'text-[#E11D48]' : 'text-[#7A7992]'
+                                }`}
+                              >
+                                {due.isOverdue ? 'Срок!' : task.dueTime ?? 'Сег.'}
+                              </span>
+                              <PortraitAvatar person={member.avatarKey} size={30} />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[12.5px] font-semibold text-[#17162E] group-hover:text-[#5B4CE2] transition-colors truncate leading-snug">
+                                  {task.title}
+                                </div>
+                                <div className="text-[11px] text-[#83829A] truncate mt-0.5">
+                                  {member.name} · {proj?.name} · {STATUS_META[task.status].label}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Пульс команды (Прогресс + Время до выполнения задач) */}
+                  <TeamPulseCard tasks={tasks} />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Floating Dark Confirmation Toast */}
+        {toast && (
+          <div className="fixed bottom-5 left-1/2 z-[60] animate-toast-up">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#19173B] text-white shadow-[0_18px_40px_-8px_rgba(20,17,58,0.55)] border border-white/10 min-w-[300px]">
+              <div className="w-6 h-6 rounded-full bg-[#10B981]/20 text-[#34D399] flex items-center justify-center shrink-0">
+                <Check size={14} strokeWidth={2.8} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[12.5px] font-semibold leading-tight text-white">
+                  {toast.title}
+                </div>
+                <div className="text-[11px] text-[#B8B4DB] leading-tight mt-0.5 truncate">
+                  {toast.subtitle}
+                </div>
+              </div>
+              {toast.undoTask && (
+                <button
+                  onClick={handleUndoToast}
+                  className="text-[12px] font-semibold text-[#A79BFF] hover:text-white pl-2 transition-colors cursor-pointer shrink-0"
+                >
+                  Отменить
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Modals & Drawers */}
+      <CreateTaskModal
+        open={newTaskModal.open}
+        projects={projects}
+        defaultProjectId={newTaskModal.projectId}
+        defaultAssigneeId={newTaskModal.assigneeId}
+        onClose={() => setNewTaskModal({ open: false })}
+        onCreate={handleCreateTask}
+      />
+
+      <CreateProjectModal
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        onCreate={handleCreateProject}
+      />
+
+      <TaskDetailDrawer
+        task={selectedTask}
+        projects={projects}
+        onClose={() => setSelectedTaskId(null)}
+        onUpdateTask={handleUpdateTask}
+        onCompleteTask={handleCompleteTask}
+        onDeleteTask={handleDeleteTask}
+      />
+
+      <CommandPalette
+        open={commandOpen}
+        tasks={tasks}
+        projects={projects}
+        onClose={() => setCommandOpen(false)}
+        onSelectTask={(task) => setSelectedTaskId(task.id)}
+        onOpenNewTask={() => setNewTaskModal({ open: true })}
+        onOpenNewProject={() => setNewProjectOpen(true)}
+        onNavigate={(sec) => {
+          setActiveSection(sec);
+          setActiveProjectId(null);
+        }}
+      />
+    </div>
+  );
+}
+
+export default App;
