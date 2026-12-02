@@ -7,6 +7,11 @@ import {
   CheckCircle2,
   Plus,
   ListChecks,
+  Menu,
+  Sun,
+  ListTodo,
+  Users,
+  BarChart3,
 } from 'lucide-react';
 import {
   createInitialTasks,
@@ -95,6 +100,7 @@ export function App() {
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -334,13 +340,15 @@ export function App() {
   }, []);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#F7F7FC] text-[#17162E]">
-      {/* Left Deep Indigo Sidebar */}
+    <div className="h-[100dvh] w-screen overflow-hidden flex bg-[#F7F7FC] text-[#17162E]">
+      {/* Left Deep Indigo Sidebar (Desktop fixed + Mobile slide-over drawer) */}
       <Sidebar
         activeSection={activeSection}
         activeProjectId={activeProjectId}
         tasks={tasks}
         projects={projects}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectSection={(sec) => {
           setActiveSection(sec);
           setActiveProjectId(null);
@@ -354,40 +362,54 @@ export function App() {
 
       {/* Right Main Canvas */}
       <main className="flex-1 h-full overflow-y-auto relative">
-        <div className="max-w-[1260px] mx-auto px-6 lg:px-7 pt-4 pb-6">
+        <div className="max-w-[1260px] mx-auto px-3.5 sm:px-6 lg:px-7 pt-3.5 sm:pt-4 pb-24 lg:pb-6">
           {/* Top Header Bar */}
-          <header className="relative z-40 flex items-center justify-between gap-4 mb-4">
-            <div>
-              <div className="text-[10.5px] font-semibold tracking-[0.09em] text-[#8B8AA3] uppercase">
-                {todayHeader.eyebrow}
+          <header className="relative z-40 flex items-center justify-between gap-2.5 sm:gap-4 mb-3.5 sm:mb-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {/* Mobile hamburger menu button */}
+              <button
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Открыть меню"
+                className="lg:hidden w-[36px] h-[36px] rounded-xl bg-[#1D194E] text-white flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
+              >
+                <Menu size={18} />
+              </button>
+
+              <div className="min-w-0">
+                <div className="text-[9.5px] sm:text-[10.5px] font-semibold tracking-[0.09em] text-[#8B8AA3] uppercase truncate">
+                  {todayHeader.eyebrow}
+                </div>
+                <h1 className="text-[19px] sm:text-[24px] font-bold tracking-[-0.025em] text-[#16152B] leading-tight mt-0.5 truncate">
+                  Пульт команды
+                </h1>
               </div>
-              <h1 className="text-[24px] font-bold tracking-[-0.025em] text-[#16152B] leading-tight mt-0.5">
-                Пульт команды
-              </h1>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              {/* Search / Command Palette Trigger */}
+            <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+              {/* Search / Command Palette Trigger (icon on mobile, full pill on md+) */}
               <button
                 onClick={() => {
                   setNotifOpen(false);
                   setCommandOpen(true);
                 }}
-                className="w-[210px] sm:w-[258px] h-[36px] px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-between gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
+                aria-label="Поиск"
+                className="w-[36px] md:w-[258px] h-[36px] md:px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-center md:justify-between gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Search
-                    size={14}
-                    className="text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
+                    size={15}
+                    className="text-[#5B5A73] md:text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
                   />
-                  <span className="text-[12.5px] truncate">Найти задачу или проект</span>
+                  <span className="hidden md:inline text-[12.5px] truncate">
+                    Найти задачу или проект
+                  </span>
                 </span>
-                <kbd className="px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold text-[#8A89A2] bg-[#F5F5FA] border border-[#E7E7F2] shrink-0">
+                <kbd className="hidden md:inline px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold text-[#8A89A2] bg-[#F5F5FA] border border-[#E7E7F2] shrink-0">
                   ⌘K
                 </kbd>
               </button>
 
-              {/* Primary + Новая задача button */}
+              {/* Primary + Новая задача button (shown on sm+; on mobile there is a central + FAB in bottom nav) */}
               <button
                 onClick={() =>
                   setNewTaskModal({
@@ -396,7 +418,7 @@ export function App() {
                     assigneeId: heroFilterMember === 'all' ? undefined : heroFilterMember,
                   })
                 }
-                className="h-[36px] px-3.5 rounded-full bg-[#6355E8] hover:bg-[#5345D8] text-white text-[12.5px] font-semibold shadow-[0_4px_14px_rgba(99,85,232,0.32)] flex items-center gap-1.5 transition-all cursor-pointer shrink-0"
+                className="hidden sm:flex h-[36px] px-3.5 rounded-full bg-[#6355E8] hover:bg-[#5345D8] text-white text-[12.5px] font-semibold shadow-[0_4px_14px_rgba(99,85,232,0.32)] items-center gap-1.5 transition-all cursor-pointer shrink-0"
               >
                 <Plus size={14} strokeWidth={2.6} />
                 <span>Новая задача</span>
@@ -560,12 +582,12 @@ export function App() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        {/* Inline member quick filter */}
-                        <div className="hidden sm:flex items-center bg-[#F4F4FA] p-0.5 rounded-full">
+                      <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
+                        {/* Inline member quick filter (visible on mobile too!) */}
+                        <div className="flex items-center bg-[#F4F4FA] p-0.5 rounded-full overflow-x-auto">
                           <button
                             onClick={() => setHeroFilterMember('all')}
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
                               heroFilterMember === 'all'
                                 ? 'bg-white text-[#17162E] shadow-2xs'
                                 : 'text-[#73728A] hover:text-[#17162E]'
@@ -577,7 +599,7 @@ export function App() {
                             <button
                               key={m.id}
                               onClick={() => setHeroFilterMember(m.id)}
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
                                 heroFilterMember === m.id
                                   ? 'bg-white text-[#6355E8] shadow-2xs'
                                   : 'text-[#73728A] hover:text-[#17162E]'
@@ -636,21 +658,21 @@ export function App() {
                               className={`transition-all duration-300 ease-out overflow-hidden ${
                                 isCollapsing
                                   ? 'max-h-0 opacity-0 -translate-y-1 py-0 border-transparent'
-                                  : 'max-h-[84px] opacity-100 py-2'
+                                  : 'max-h-[170px] sm:max-h-[84px] opacity-100 py-2.5 sm:py-2'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-3 rounded-xl -mx-2 px-2 py-0.5 hover:bg-[#FAF9FE] transition-colors">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 rounded-xl -mx-2 px-2 py-0.5 hover:bg-[#FAF9FE] transition-colors">
                                 {/* Left info */}
                                 <div
                                   onClick={() => setSelectedTaskId(task.id)}
-                                  className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+                                  className="flex items-start sm:items-center gap-3 min-w-0 flex-1 cursor-pointer"
                                 >
                                   <PortraitAvatar person={member.avatarKey} size={35} />
                                   <div className="min-w-0 flex-1">
-                                    <div className="text-[13.5px] font-semibold text-[#17162E] truncate leading-snug">
+                                    <div className="text-[13.5px] font-semibold text-[#17162E] sm:truncate leading-snug">
                                       {task.title}
                                     </div>
-                                    <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
+                                    <div className="flex items-center gap-1.5 mt-1 sm:mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
                                       <span className="font-medium text-[#54536E]">
                                         {member.name}
                                       </span>
@@ -675,7 +697,7 @@ export function App() {
                                 </div>
 
                                 {/* Right deadline + action */}
-                                <div className="flex items-center gap-3 shrink-0">
+                                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-[47px] sm:pl-0">
                                   <span
                                     className={`text-[11.5px] font-semibold tabular-nums text-right ${
                                       due.isOverdue
@@ -802,8 +824,8 @@ export function App() {
 
         {/* Floating Dark Confirmation Toast */}
         {toast && (
-          <div className="fixed bottom-5 left-1/2 z-[60] animate-toast-up">
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#19173B] text-white shadow-[0_18px_40px_-8px_rgba(20,17,58,0.55)] border border-white/10 min-w-[300px]">
+          <div className="fixed bottom-[76px] lg:bottom-5 left-1/2 z-[60] animate-toast-up w-[calc(100vw-24px)] sm:w-auto max-w-[420px]">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#19173B] text-white shadow-[0_18px_40px_-8px_rgba(20,17,58,0.55)] border border-white/10 sm:min-w-[300px]">
               <div className="w-6 h-6 rounded-full bg-[#10B981]/20 text-[#34D399] flex items-center justify-center shrink-0">
                 <Check size={14} strokeWidth={2.8} />
               </div>
@@ -826,6 +848,86 @@ export function App() {
             </div>
           </div>
         )}
+
+        {/* Mobile Bottom Navigation Bar */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8E7F4] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_-12px_rgba(23,22,46,0.12)]">
+          <div className="grid grid-cols-5 items-center max-w-[480px] mx-auto">
+            <button
+              onClick={() => {
+                setActiveSection('today');
+                setActiveProjectId(null);
+              }}
+              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
+                activeSection === 'today' && !activeProjectId
+                  ? 'text-[#6355E8]'
+                  : 'text-[#83829A]'
+              }`}
+            >
+              <Sun size={19} strokeWidth={activeSection === 'today' ? 2.2 : 1.8} />
+              <span className="text-[10px] font-semibold">Сегодня</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveSection('tasks');
+                setActiveProjectId(null);
+              }}
+              className={`relative flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
+                activeSection === 'tasks' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              }`}
+            >
+              <ListTodo size={19} strokeWidth={activeSection === 'tasks' ? 2.2 : 1.8} />
+              <span className="text-[10px] font-semibold">Задачи</span>
+              {activeTasksSorted.length > 0 && (
+                <span className="absolute top-0.5 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-[#6355E8] text-white text-[9px] font-bold flex items-center justify-center">
+                  {activeTasksSorted.length}
+                </span>
+              )}
+            </button>
+
+            <div className="flex justify-center">
+              <button
+                onClick={() =>
+                  setNewTaskModal({
+                    open: true,
+                    projectId: activeProjectId ?? undefined,
+                    assigneeId: heroFilterMember === 'all' ? undefined : heroFilterMember,
+                  })
+                }
+                aria-label="Новая задача"
+                className="w-11 h-11 -mt-4 rounded-2xl bg-[#6355E8] hover:bg-[#5345D8] text-white flex items-center justify-center shadow-[0_8px_20px_-4px_rgba(99,85,232,0.55)] cursor-pointer active:scale-95 transition-transform"
+              >
+                <Plus size={22} strokeWidth={2.5} />
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setActiveSection('team');
+                setActiveProjectId(null);
+              }}
+              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
+                activeSection === 'team' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              }`}
+            >
+              <Users size={19} strokeWidth={activeSection === 'team' ? 2.2 : 1.8} />
+              <span className="text-[10px] font-semibold">Команда</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveSection('analytics');
+                setActiveProjectId(null);
+              }}
+              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
+                activeSection === 'analytics' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              }`}
+            >
+              <BarChart3 size={19} strokeWidth={activeSection === 'analytics' ? 2.2 : 1.8} />
+              <span className="text-[10px] font-semibold">Аналитика</span>
+            </button>
+          </div>
+        </nav>
       </main>
 
       {/* Modals & Drawers */}

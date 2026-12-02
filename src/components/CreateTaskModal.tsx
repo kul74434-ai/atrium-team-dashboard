@@ -110,14 +110,17 @@ export function CreateTaskModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#17143B]/32 backdrop-blur-[3px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-[#17143B]/32 backdrop-blur-[3px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label="Новая задача"
         onSubmit={handleSubmit}
-        className="animate-modal-in w-full max-w-[560px] bg-white rounded-2xl shadow-[0_24px_70px_-15px_rgba(24,18,74,0.36)] border border-[#E7E6F4] overflow-hidden flex flex-col max-h-[90vh]"
+        className="animate-modal-in w-full max-w-[560px] bg-white rounded-t-2xl sm:rounded-2xl shadow-[0_24px_70px_-15px_rgba(24,18,74,0.36)] border border-[#E7E6F4] overflow-hidden flex flex-col max-h-[92vh]"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#EFEFF8] flex items-center justify-between">
@@ -171,18 +174,20 @@ export function CreateTaskModal({
                     key={member.id}
                     type="button"
                     onClick={() => setAssigneeId(member.id)}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-2 rounded-xl border text-center sm:text-left transition-all cursor-pointer ${
                       selected
                         ? 'border-[#6355E8] bg-[#F5F3FF] shadow-[0_0_0_2px_rgba(99,85,232,0.12)]'
                         : 'border-[#E6E6F2] bg-white hover:bg-[#FAF9FE]'
                     }`}
                   >
                     <PortraitAvatar person={member.avatarKey} size={28} />
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#17162E] leading-tight">
+                    <div className="min-w-0 w-full">
+                      <div className="text-[12.5px] sm:text-[13px] font-semibold text-[#17162E] leading-tight truncate">
                         {member.name}
                       </div>
-                      <div className="text-[10px] text-[#83829A] truncate">{member.role}</div>
+                      <div className="hidden sm:block text-[10px] text-[#83829A] truncate">
+                        {member.role}
+                      </div>
                     </div>
                   </button>
                 );

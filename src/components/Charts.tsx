@@ -100,20 +100,21 @@ export function WeeklyTasksChart({
       </div>
 
       {/* Bar chart */}
-      <div className="mt-3 relative pt-5">
-        <div className="absolute top-0 right-0 flex items-center gap-1.5 text-[11px] font-medium text-[#6B6A82]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#6355E8]" />
-          <span>
+      <div className="mt-3 relative">
+        <div className="flex items-center justify-end gap-1.5 text-[11px] font-medium text-[#6B6A82] mb-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#6355E8] shrink-0" />
+          <span className="truncate">
             {activePoint.dateLabel} · {activePoint.completed} выполнено, {activePoint.onTime} в срок
           </span>
         </div>
 
-        <div
-          className="absolute left-0 right-0 border-t border-dashed border-[#DFDFEE] pointer-events-none"
-          style={{ top: '52%' }}
-        />
+        <div className="relative">
+          <div
+            className="absolute left-0 right-0 border-t border-dashed border-[#DFDFEE] pointer-events-none"
+            style={{ top: '44%' }}
+          />
 
-        <div className="grid grid-cols-7 gap-3 items-end h-[80px] pt-1.5 relative z-10">
+          <div className="grid grid-cols-7 gap-2 sm:gap-3 items-end h-[80px] pt-1.5 relative z-10">
           {series.map((item, idx) => {
             const pct = Math.max(18, Math.round((item.completed / maxVal) * 100));
             const isHovered = hoveredIdx === idx;
@@ -152,6 +153,7 @@ export function WeeklyTasksChart({
               </div>
             );
           })}
+          </div>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   Sun,
   ListTodo,
@@ -7,6 +7,7 @@ import {
   BarChart3,
   Settings,
   Plus,
+  X,
 } from 'lucide-react';
 import {
   NavSection,
@@ -21,6 +22,8 @@ interface SidebarProps {
   activeProjectId: string | null;
   tasks: TaskItem[];
   projects: ProjectItem[];
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
   onSelectSection: (section: NavSection) => void;
   onSelectProject: (projectId: string) => void;
   onOpenNewProject: () => void;
@@ -31,12 +34,23 @@ export function Sidebar({
   activeProjectId,
   tasks,
   projects,
+  mobileOpen,
+  onCloseMobile,
   onSelectSection,
   onSelectProject,
   onOpenNewProject,
 }: SidebarProps) {
   const activeTasksCount = tasks.filter((t) => t.status !== 'done').length;
   const reviewCount = tasks.filter((t) => t.status === 'review').length;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
 
   const primaryNav: {
     id: NavSection;
@@ -51,12 +65,22 @@ export function Sidebar({
     { id: 'analytics', label: 'Аналитика', Icon: BarChart3 },
   ];
 
-  return (
-    <aside className="atrium-sidebar w-[232px] shrink-0 h-full flex flex-col text-white select-none border-r border-white/[0.06]">
+  const handleSelectSection = (section: NavSection) => {
+    onSelectSection(section);
+    onCloseMobile();
+  };
+
+  const handleSelectProject = (projectId: string) => {
+    onSelectProject(projectId);
+    onCloseMobile();
+  };
+
+  const sidebarContent = (isDrawer: boolean) => (
+    <aside className="atrium-sidebar w-[248px] lg:w-[232px] shrink-0 h-full flex flex-col text-white select-none border-r border-white/[0.06]">
       {/* Brand header */}
       <div className="px-4 pt-5 pb-4 flex items-center justify-between gap-2">
         <button
-          onClick={() => onSelectSection('today')}
+          onClick={() => handleSelectSection('today')}
           className="flex items-center gap-2.5 text-left group cursor-pointer"
         >
           <AtriumLogoMark className="w-8 h-8 transition-transform group-hover:scale-[1.03]" />
@@ -69,6 +93,16 @@ export function Sidebar({
             </div>
           </div>
         </button>
+
+        {isDrawer && (
+          <button
+            onClick={onCloseMobile}
+            aria-label="Закрыть меню"
+            className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
       {/* Navigation scroll container */}
@@ -79,8 +113,8 @@ export function Sidebar({
             return (
               <button
                 key={id}
-                onClick={() => onSelectSection(id)}
-                className={`w-full flex items-center justify-between px-2.5 py-[8px] rounded-[10px] text-[13px] font-medium transition-all cursor-pointer ${
+                onClick={() => handleSelectSection(id)}
+                className={`w-full flex items-center justify-between px-2.5 py-[9px] lg:py-[8px] rounded-[10px] text-[13.5px] lg:text-[13px] font-medium transition-all cursor-pointer ${
                   isActive
                     ? 'bg-white/[0.13] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                     : 'text-[#B8B4DB] hover:text-white hover:bg-white/[0.06]'
@@ -110,8 +144,8 @@ export function Sidebar({
 
         <nav className="space-y-0.5">
           <button
-            onClick={() => onSelectSection('settings')}
-            className={`w-full flex items-center gap-2.5 px-2.5 py-[8px] rounded-[10px] text-[13px] font-medium transition-all cursor-pointer ${
+            onClick={() => handleSelectSection('settings')}
+            className={`w-full flex items-center gap-2.5 px-2.5 py-[9px] lg:py-[8px] rounded-[10px] text-[13.5px] lg:text-[13px] font-medium transition-all cursor-pointer ${
               activeSection === 'settings' && activeProjectId === null
                 ? 'bg-white/[0.13] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                 : 'text-[#B8B4DB] hover:text-white hover:bg-white/[0.06]'
@@ -131,9 +165,12 @@ export function Sidebar({
               ПРОЕКТЫ
             </span>
             <button
-              onClick={onOpenNewProject}
+              onClick={() => {
+                onCloseMobile();
+                onOpenNewProject();
+              }}
               title="Создать проект"
-              className="w-5 h-5 rounded-md bg-white/[0.08] hover:bg-white/[0.18] text-[#C8C3FA] flex items-center justify-center transition-colors cursor-pointer"
+              className="w-6 h-6 lg:w-5 lg:h-5 rounded-md bg-white/[0.08] hover:bg-white/[0.18] text-[#C8C3FA] flex items-center justify-center transition-colors cursor-pointer"
             >
               <Plus size={12} />
             </button>
@@ -147,8 +184,8 @@ export function Sidebar({
               return (
                 <button
                   key={proj.id}
-                  onClick={() => onSelectProject(proj.id)}
-                  className={`w-full flex items-center justify-between px-2.5 py-[7px] rounded-[9px] text-[12.5px] font-medium transition-all cursor-pointer ${
+                  onClick={() => handleSelectProject(proj.id)}
+                  className={`w-full flex items-center justify-between px-2.5 py-[8px] lg:py-[7px] rounded-[9px] text-[13px] lg:text-[12.5px] font-medium transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-white/[0.13] text-white'
                       : 'text-[#B5B0D8] hover:text-white hover:bg-white/[0.06]'
@@ -174,7 +211,7 @@ export function Sidebar({
       {/* Bottom team pill + leader profile */}
       <div className="p-3 space-y-2.5 border-t border-white/[0.07]">
         <button
-          onClick={() => onSelectSection('team')}
+          onClick={() => handleSelectSection('team')}
           className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.11] border border-white/[0.09] transition-all cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -208,5 +245,24 @@ export function Sidebar({
         </div>
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      {/* Desktop fixed sidebar */}
+      <div className="hidden lg:flex h-full shrink-0">{sidebarContent(false)}</div>
+
+      {/* Mobile slide-over drawer */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex bg-[#141138]/45 backdrop-blur-[2px]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) onCloseMobile();
+          }}
+        >
+          <div className="h-full shadow-2xl animate-fade-slide-up">{sidebarContent(true)}</div>
+        </div>
+      )}
+    </>
   );
 }

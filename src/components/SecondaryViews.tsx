@@ -67,22 +67,22 @@ export function SecondaryViews({
     return (
       <div
         key={task.id}
-        className="py-3 flex items-center justify-between gap-3 hover:bg-[#FAF9FE] -mx-3 px-3 rounded-xl transition-colors"
+        className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-[#FAF9FE] -mx-2 sm:-mx-3 px-2 sm:px-3 rounded-xl transition-colors"
       >
         <div
           onClick={() => onSelectTask(task)}
-          className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
+          className="flex items-start sm:items-center gap-3 min-w-0 flex-1 cursor-pointer"
         >
           <PortraitAvatar person={member.avatarKey} size={34} />
           <div className="min-w-0 flex-1">
             <div
-              className={`text-[13.5px] font-semibold truncate ${
+              className={`text-[13.5px] font-semibold leading-snug sm:truncate ${
                 task.status === 'done' ? 'line-through text-[#9A99B0]' : 'text-[#17162E]'
               }`}
             >
               {task.title}
             </div>
-            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
+            <div className="flex items-center gap-1.5 mt-1 sm:mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
               <span className="font-medium text-[#54536E]">{member.name}</span>
               <span>·</span>
               {project && (
@@ -118,7 +118,7 @@ export function SecondaryViews({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-[46px] sm:pl-0">
           <span
             className={`text-[11.5px] font-semibold tabular-nums ${
               due.isOverdue && task.status !== 'done'
