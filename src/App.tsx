@@ -41,6 +41,17 @@ import { NotificationsPopover } from './components/NotificationsPopover';
 import { CreateProjectModal, CreateTaskModal } from './components/CreateTaskModal';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { SecondaryViews } from './components/SecondaryViews';
+import {
+  DbNotificationRow,
+  dbRowToNotification,
+  dbRowToProject,
+  dbRowToTask,
+  DbTaskRow,
+  isCloudEnabled,
+  notifyTelegramEdge,
+  supabase,
+  taskToDbRow,
+} from './lib/supabase';
 
 const STORAGE_TASKS_KEY = 'atrium_team_tasks_v1';
 const STORAGE_PROJECTS_KEY = 'atrium_team_projects_v1';
@@ -101,9 +112,12 @@ export function App() {
   const [commandOpen, setCommandOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [linkedTelegramMembers, setLinkedTelegramMembers] = useState<string[]>([]);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const projectsRef = useRef<ProjectItem[]>(projects);
+  projectsRef.current = projects;
 
   useEffect(() => {
     try {
@@ -128,6 +142,122 @@ export function App() {
       setToast(null);
     }, 5200);
   }, []);
+
+  // Supabase initial fetch + live Realtime sync (Telegram <-> Dashboard)
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+
+    const bootstrapCloud = async () => {
+      const [projRes, taskRes, notifRes, linksRes] = await Promise.all([
+        client.from('projects').select('*').order('created_at', { ascending: true }),
+        client.from('tasks').select('*').order('created_at', { ascending: false }),
+        client
+          .from('notifications')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(20),
+        client.from('team_telegram_links').select('member_id'),
+      ]);
+
+      if (!active) return;
+
+      if (projRes.data && projRes.data.length > 0) {
+        setProjects(projRes.data.map(dbRowToProject));
+      } else if (!projRes.error) {
+        await client.from('projects').upsert(
+          INITIAL_PROJECTS.map((p) => ({
+            id: p.id,
+            name: p.name,
+            description: p.description,
+            color: p.color,
+          }))
+        );
+      }
+
+      if (taskRes.data && taskRes.data.length > 0) {
+        setTasks(taskRes.data.map((r) => dbRowToTask(r as DbTaskRow)));
+      } else if (!taskRes.error) {
+        const seed = createInitialTasks();
+        setTasks(seed);
+        await client.from('tasks').upsert(seed.map((t) => taskToDbRow(t, 'web')));
+      }
+
+      if (notifRes.data && notifRes.data.length > 0) {
+        setNotifications(notifRes.data.map((r) => dbRowToNotification(r as DbNotificationRow)));
+      }
+
+      if (linksRes.data) {
+        setLinkedTelegramMembers(linksRes.data.map((l) => String(l.member_id)));
+      }
+    };
+
+    bootstrapCloud();
+
+    const channel = client
+      .channel('atrium-team-sync')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tasks' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new) {
+            const raw = payload.new as DbTaskRow;
+            const incoming = dbRowToTask(raw);
+            setTasks((prev) =>
+              prev.some((t) => t.id === incoming.id) ? prev : [incoming, ...prev]
+            );
+            if (raw.source === 'telegram') {
+              const who = TEAM_MEMBERS.find((m) => m.id === incoming.assigneeId)?.name ?? '';
+              showToast({
+                id: `tg-in-${incoming.id}`,
+                title: `Новая задача из Telegram · ${who}`,
+                subtitle: incoming.title,
+              });
+            }
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            const incoming = dbRowToTask(payload.new as DbTaskRow);
+            setTasks((prev) => prev.map((t) => (t.id === incoming.id ? incoming : t)));
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            const oldId = String((payload.old as { id: string }).id);
+            setTasks((prev) => prev.filter((t) => t.id !== oldId));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'projects' },
+        (payload) => {
+          if (payload.eventType === 'INSERT' && payload.new) {
+            const incoming = dbRowToProject(payload.new as ProjectItem);
+            setProjects((prev) =>
+              prev.some((p) => p.id === incoming.id) ? prev : [...prev, incoming]
+            );
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            const oldId = String((payload.old as { id: string }).id);
+            setProjects((prev) => prev.filter((p) => p.id !== oldId));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications' },
+        (payload) => {
+          if (payload.new) {
+            const incoming = dbRowToNotification(payload.new as DbNotificationRow);
+            setNotifications((prev) =>
+              prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev]
+            );
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      client.removeChannel(channel);
+    };
+  }, [showToast]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -214,19 +344,31 @@ export function App() {
           )
         );
 
+        const completedTask: TaskItem = {
+          ...task,
+          status: 'done',
+          completedAt: new Date().toISOString(),
+          durationHours: task.durationHours ?? Math.min(elapsedHrs, 4.2),
+          subtasks: task.subtasks.map((s) => ({ ...s, done: true })),
+        };
+
         setTasks((prev) =>
-          prev.map((t) =>
-            t.id === task.id
-              ? {
-                  ...t,
-                  status: 'done',
-                  completedAt: new Date().toISOString(),
-                  durationHours: t.durationHours ?? Math.min(elapsedHrs, 4.2),
-                  subtasks: t.subtasks.map((s) => ({ ...s, done: true })),
-                }
-              : t
-          )
+          prev.map((t) => (t.id === task.id ? completedTask : t))
         );
+        if (supabase) {
+          void supabase
+            .from('tasks')
+            .update({
+              status: 'done',
+              completed_at: completedTask.completedAt,
+              duration_hours: completedTask.durationHours,
+              subtasks: completedTask.subtasks,
+            })
+            .eq('id', task.id);
+          const pName =
+            projectsRef.current.find((p) => p.id === task.projectId)?.name ?? 'Проект';
+          void notifyTelegramEdge('done', completedTask, pName);
+        }
         setCompletingIds((prev) => {
           const copy = { ...prev };
           delete copy[task.id];
@@ -253,6 +395,9 @@ export function App() {
     if (!toast?.undoTask) return;
     const restored = toast.undoTask;
     setTasks((prev) => prev.map((t) => (t.id === restored.id ? restored : t)));
+    if (supabase) {
+      void supabase.from('tasks').upsert(taskToDbRow(restored, 'web'));
+    }
     setToast(null);
   }, [toast]);
 
@@ -260,6 +405,12 @@ export function App() {
     (newTask: TaskItem) => {
       setTasks((prev) => [newTask, ...prev]);
       const assignee = TEAM_MEMBERS.find((m) => m.id === newTask.assigneeId)!;
+      if (supabase) {
+        void supabase.from('tasks').insert(taskToDbRow(newTask, 'web'));
+        const pName =
+          projectsRef.current.find((p) => p.id === newTask.projectId)?.name ?? 'Проект';
+        void notifyTelegramEdge('created', newTask, pName);
+      }
       showToast({
         id: `toast-new-${newTask.id}`,
         title: `Задача поставлена · ${assignee.name}`,
@@ -272,6 +423,14 @@ export function App() {
   const handleCreateProject = useCallback(
     (proj: ProjectItem) => {
       setProjects((prev) => [...prev, proj]);
+      if (supabase) {
+        void supabase.from('projects').insert({
+          id: proj.id,
+          name: proj.name,
+          description: proj.description,
+          color: proj.color,
+        });
+      }
       setActiveProjectId(proj.id);
       setActiveSection('projects');
       showToast({
@@ -284,12 +443,26 @@ export function App() {
   );
 
   const handleUpdateTask = useCallback((updated: TaskItem) => {
-    setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    setTasks((prev) => {
+      const prevTask = prev.find((t) => t.id === updated.id);
+      if (supabase) {
+        void supabase.from('tasks').upsert(taskToDbRow(updated, 'web'));
+        if (prevTask && prevTask.status !== 'review' && updated.status === 'review') {
+          const pName =
+            projectsRef.current.find((p) => p.id === updated.projectId)?.name ?? 'Проект';
+          void notifyTelegramEdge('review', updated, pName);
+        }
+      }
+      return prev.map((t) => (t.id === updated.id ? updated : t));
+    });
   }, []);
 
   const handleDeleteTask = useCallback(
     (taskId: string) => {
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      if (supabase) {
+        void supabase.from('tasks').delete().eq('id', taskId);
+      }
       showToast({
         id: `toast-del-${Date.now()}`,
         title: 'Задача удалена',
@@ -305,6 +478,9 @@ export function App() {
       setTasks((prev) =>
         prev.map((t) => (t.id === taskId ? { ...t, assigneeId } : t))
       );
+      if (supabase) {
+        void supabase.from('tasks').update({ assignee_id: assigneeId }).eq('id', taskId);
+      }
       showToast({
         id: `toast-assign-${Date.now()}`,
         title: `Исполнитель изменён: ${member.name}`,
@@ -472,6 +648,8 @@ export function App() {
                 setActiveProjectId(null);
               }}
               onResetDemoData={handleResetDemoData}
+              isCloudEnabled={isCloudEnabled}
+              linkedTelegramMembers={linkedTelegramMembers}
             />
           ) : (
             <div className="space-y-3.5">

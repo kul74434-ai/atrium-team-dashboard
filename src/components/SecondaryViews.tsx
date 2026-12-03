@@ -37,6 +37,8 @@ interface SecondaryViewsProps {
   onOpenNewTask: (opts?: { projectId?: string; assigneeId?: MemberId }) => void;
   onBackToday: () => void;
   onResetDemoData: () => void;
+  isCloudEnabled?: boolean;
+  linkedTelegramMembers?: string[];
 }
 
 export function SecondaryViews({
@@ -51,6 +53,8 @@ export function SecondaryViews({
   onOpenNewTask,
   onBackToday,
   onResetDemoData,
+  isCloudEnabled = false,
+  linkedTelegramMembers = [],
 }: SecondaryViewsProps) {
   const [memberFilter, setMemberFilter] = useState<'all' | MemberId>('all');
   const [statusFilter, setStatusFilter] = useState<'active' | 'done' | 'all'>('active');
@@ -512,10 +516,65 @@ export function SecondaryViews({
           <div className="py-4 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13.5px] font-semibold text-[#17162E]">
-                Локальное сохранение данных
+                Telegram-бот{' '}
+                <a
+                  href="https://t.me/ram_kul_bot"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#6355E8] hover:underline"
+                >
+                  @ram_kul_bot
+                </a>
+              </div>
+              <div className="text-[12px] text-[#7D7C94] mt-0.5">
+                {isCloudEnabled
+                  ? 'Облачная синхронизация Supabase Realtime активна — задачи из Telegram появляются мгновенно'
+                  : 'Ожидает подключения ключей Supabase (пока работает локальное сохранение)'}
+              </div>
+              {isCloudEnabled && (
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'lead', label: 'Руководитель' },
+                    { id: 'olya', label: 'Оля' },
+                    { id: 'alina', label: 'Алина' },
+                    { id: 'vitya', label: 'Витя' },
+                  ].map((item) => {
+                    const linked = linkedTelegramMembers.includes(item.id);
+                    return (
+                      <span
+                        key={item.id}
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          linked
+                            ? 'bg-[#ECFDF5] text-[#059669]'
+                            : 'bg-[#F4F4FA] text-[#8C8BA3]'
+                        }`}
+                      >
+                        {linked ? '✓ ' : ''}
+                        {item.label}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                isCloudEnabled
+                  ? 'bg-[#ECFDF5] text-[#059669]'
+                  : 'bg-[#FEF3C7] text-[#B45309]'
+              }`}
+            >
+              {isCloudEnabled ? 'Cloud Live' : 'Локально'}
+            </span>
+          </div>
+
+          <div className="py-4 flex items-center justify-between gap-4">
+            <div>
+              <div className="text-[13.5px] font-semibold text-[#17162E]">
+                Сброс демо-данных
               </div>
               <div className="text-[12px] text-[#7D7C94]">
-                Все ваши задачи, подзадачи и проекты сохраняются в браузере автоматически
+                Восстановить исходные проекты и задачи Оли, Алины и Вити
               </div>
             </div>
             <button
