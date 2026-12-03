@@ -145,15 +145,15 @@ function parseFreeformTask(
   const foundAssignees: MemberId[] = [];
   if (/(?:^|[\s,.:;+—-])(?:ол[яеюи]|ольг[аеуи])(?=$|[\s,.:;+—-])/i.test(working)) {
     foundAssignees.push('olya');
-    working = working.replace(/(?:^|[\s,.:;+—-])(?:ол[яеюи]|ольг[аеуи])[,:\-—\s]*/gi, ' ');
+    working = working.replace(/(?:^|[\s,.:;+—-])(?:ол[яеюи]|ольг[аеуи])(?=$|[\s,.:;+—-])[,:\-—\s]*/gi, ' ');
   }
   if (/(?:^|[\s,.:;+—-])алин[аеуы](?=$|[\s,.:;+—-])/i.test(working)) {
     foundAssignees.push('alina');
-    working = working.replace(/(?:^|[\s,.:;+—-])алин[аеуы][,:\-—\s]*/gi, ' ');
+    working = working.replace(/(?:^|[\s,.:;+—-])алин[аеуы](?=$|[\s,.:;+—-])[,:\-—\s]*/gi, ' ');
   }
   if (/(?:^|[\s,.:;+—-])(?:вит[яеюи]|виктор[ауе]?)(?=$|[\s,.:;+—-])/i.test(working)) {
     foundAssignees.push('vitya');
-    working = working.replace(/(?:^|[\s,.:;+—-])(?:вит[яеюи]|виктор[ауе]?)[,:\-—\s]*/gi, ' ');
+    working = working.replace(/(?:^|[\s,.:;+—-])(?:вит[яеюи]|виктор[ауе]?)(?=$|[\s,.:;+—-])[,:\-—\s]*/gi, ' ');
   }
   // Remove leftover leading conjunctions like "и" or "+" when 2 names were stripped
   if (foundAssignees.length >= 2) {
@@ -174,9 +174,9 @@ function parseFreeformTask(
     working = working.replace(/(?:низк\w*|не\s+срочн\w*|потом)[,:\s]*/gi, ' ');
   }
 
-  // 4. Detect due time (e.g., "до 16:00", "в 18:30", "к 14:00", "15:00")
+  // 4. Detect due time (e.g., "до 16:00", "в 18:30", "до 21.00")
   let dueTime: string | null = null;
-  const timeMatch = working.match(/(?:(?:до|к|в)\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/i);
+  const timeMatch = working.match(/(?:(?:до|к|в)\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)(?=$|[\s,;!?)])/i);
   if (timeMatch) {
     dueTime = `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`;
     working = working.replace(timeMatch[0], ' ');
@@ -570,10 +570,30 @@ Deno.serve(async (req) => {
     if (body.message) {
       const msg = body.message;
       const chatId: number = msg.chat.id;
-      const text: string = (msg.text ?? msg.caption ?? '').trim();
+      const chatType: string = msg.chat.type ?? 'private';
+      const isGroup = chatType === 'group' || chatType === 'supergroup';
+      let text: string = (msg.text ?? msg.caption ?? '').trim();
 
       if (!text) {
         return new Response(JSON.stringify({ ok: true }), { headers: CORS_HEADERS });
+      }
+
+      // In group chats, NEVER spam on casual conversation — only react to commands, @ram_kul_bot mention, or #задача
+      if (isGroup && !text.startsWith('/start') && !text.startsWith('/tasks') && !text.startsWith('/help')) {
+        const hasTrigger = /(?:@ram_kul_bot|^\/(?:task|задача)\b|#задача\b)/i.test(text);
+        if (!hasTrigger) {
+          return new Response(JSON.stringify({ ok: true, ignored: 'group_chatter' }), {
+            headers: CORS_HEADERS,
+          });
+        }
+        text = text
+          .replace(/@ram_kul_bot/gi, '')
+          .replace(/^\/(?:task|задача)(?:@ram_kul_bot)?\s*/i, '')
+          .replace(/#задача\b/gi, '')
+          .trim();
+        if (!text) {
+          return new Response(JSON.stringify({ ok: true }), { headers: CORS_HEADERS });
+        }
       }
 
       if (text.startsWith('/start')) {

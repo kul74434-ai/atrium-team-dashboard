@@ -336,51 +336,56 @@ export function App() {
       const snapshot: TaskItem = { ...task };
       const assigneeLabel = formatAssigneeNames(getTaskAssignees(task));
 
+      const elapsedHrs = Math.max(
+        0.5,
+        Math.min(
+          12,
+          Number(
+            (
+              (Date.now() - new Date(task.createdAt).getTime()) /
+              (1000 * 60 * 60)
+            ).toFixed(1)
+          )
+        )
+      );
+
+      const completedTask: TaskItem = {
+        ...task,
+        status: 'done',
+        completedAt: new Date().toISOString(),
+        durationHours: task.durationHours ?? Math.min(elapsedHrs, 4.2),
+        subtasks: task.subtasks.map((s) => ({ ...s, done: true })),
+      };
+
+      // Persist to Supabase IMMEDIATELY (PostgREST builders only execute when .then/await is called!)
+      if (supabase) {
+        supabase
+          .from('tasks')
+          .update({
+            status: 'done',
+            completed_at: completedTask.completedAt,
+            duration_hours: completedTask.durationHours,
+            subtasks: completedTask.subtasks,
+          })
+          .eq('id', task.id)
+          .then(({ error }) => {
+            if (error) console.error('Supabase complete error:', error);
+          });
+        const pName =
+          projectsRef.current.find((p) => p.id === task.projectId)?.name ?? 'Проект';
+        void notifyTelegramEdge('done', completedTask, pName);
+      }
+
       setCompletingIds((prev) => ({ ...prev, [task.id]: true }));
 
       window.setTimeout(() => {
         setCollapsingIds((prev) => ({ ...prev, [task.id]: true }));
-      }, 500);
+      }, 420);
 
       window.setTimeout(() => {
-        const elapsedHrs = Math.max(
-          0.5,
-          Math.min(
-            12,
-            Number(
-              (
-                (Date.now() - new Date(task.createdAt).getTime()) /
-                (1000 * 60 * 60)
-              ).toFixed(1)
-            )
-          )
-        );
-
-        const completedTask: TaskItem = {
-          ...task,
-          status: 'done',
-          completedAt: new Date().toISOString(),
-          durationHours: task.durationHours ?? Math.min(elapsedHrs, 4.2),
-          subtasks: task.subtasks.map((s) => ({ ...s, done: true })),
-        };
-
         setTasks((prev) =>
           prev.map((t) => (t.id === task.id ? completedTask : t))
         );
-        if (supabase) {
-          void supabase
-            .from('tasks')
-            .update({
-              status: 'done',
-              completed_at: completedTask.completedAt,
-              duration_hours: completedTask.durationHours,
-              subtasks: completedTask.subtasks,
-            })
-            .eq('id', task.id);
-          const pName =
-            projectsRef.current.find((p) => p.id === task.projectId)?.name ?? 'Проект';
-          void notifyTelegramEdge('done', completedTask, pName);
-        }
         setCompletingIds((prev) => {
           const copy = { ...prev };
           delete copy[task.id];
@@ -398,7 +403,7 @@ export function App() {
           subtitle: task.title,
           undoTask: snapshot,
         });
-      }, 780);
+      }, 680);
     },
     [completingIds, showToast]
   );
@@ -412,7 +417,12 @@ export function App() {
         : [restored, ...prev]
     );
     if (supabase) {
-      void supabase.from('tasks').upsert(taskToDbRow(restored, 'web'));
+      supabase
+        .from('tasks')
+        .upsert(taskToDbRow(restored, 'web'))
+        .then(({ error }) => {
+          if (error) console.error('Supabase undo error:', error);
+        });
     }
     setToast(null);
   }, [toast]);
@@ -422,7 +432,12 @@ export function App() {
       setTasks((prev) => [newTask, ...prev]);
       const assigneeLabel = formatAssigneeNames(getTaskAssignees(newTask));
       if (supabase) {
-        void supabase.from('tasks').insert(taskToDbRow(newTask, 'web'));
+        supabase
+          .from('tasks')
+          .insert(taskToDbRow(newTask, 'web'))
+          .then(({ error }) => {
+            if (error) console.error('Supabase insert task error:', error);
+          });
         const pName =
           projectsRef.current.find((p) => p.id === newTask.projectId)?.name ?? 'Проект';
         void notifyTelegramEdge('created', newTask, pName);
@@ -440,12 +455,17 @@ export function App() {
     (proj: ProjectItem) => {
       setProjects((prev) => [...prev, proj]);
       if (supabase) {
-        void supabase.from('projects').insert({
-          id: proj.id,
-          name: proj.name,
-          description: proj.description,
-          color: proj.color,
-        });
+        supabase
+          .from('projects')
+          .insert({
+            id: proj.id,
+            name: proj.name,
+            description: proj.description,
+            color: proj.color,
+          })
+          .then(({ error }) => {
+            if (error) console.error('Supabase insert project error:', error);
+          });
       }
       setActiveProjectId(proj.id);
       setActiveSection('projects');
@@ -462,7 +482,12 @@ export function App() {
     setTasks((prev) => {
       const prevTask = prev.find((t) => t.id === updated.id);
       if (supabase) {
-        void supabase.from('tasks').upsert(taskToDbRow(updated, 'web'));
+        supabase
+          .from('tasks')
+          .upsert(taskToDbRow(updated, 'web'))
+          .then(({ error }) => {
+            if (error) console.error('Supabase update task error:', error);
+          });
         if (prevTask && prevTask.status !== 'review' && updated.status === 'review') {
           const pName =
             projectsRef.current.find((p) => p.id === updated.projectId)?.name ?? 'Проект';
@@ -479,7 +504,13 @@ export function App() {
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
       if (selectedTaskId === taskId) setSelectedTaskId(null);
       if (supabase) {
-        void supabase.from('tasks').delete().eq('id', taskId);
+        supabase
+          .from('tasks')
+          .delete()
+          .eq('id', taskId)
+          .then(({ error }) => {
+            if (error) console.error('Supabase delete task error:', error);
+          });
       }
       showToast({
         id: `toast-del-${Date.now()}`,
@@ -508,10 +539,13 @@ export function App() {
             assigneeIds: nextIds,
           };
           if (supabase) {
-            void supabase
+            supabase
               .from('tasks')
               .update({ assignee_id: nextIds[0], assignee_ids: nextIds })
-              .eq('id', taskId);
+              .eq('id', taskId)
+              .then(({ error }) => {
+                if (error) console.error('Supabase assignee update error:', error);
+              });
           }
           showToast({
             id: `toast-assign-${Date.now()}`,
