@@ -25,6 +25,7 @@ export interface TaskItem {
   description: string;
   projectId: string;
   assigneeId: MemberId;
+  assigneeIds?: MemberId[];
   priority: TaskPriority;
   status: TaskStatus;
   dueDate: string; // YYYY-MM-DD
@@ -33,6 +34,22 @@ export interface TaskItem {
   completedAt?: string; // ISO
   durationHours?: number; // actual completion time in hours for completed tasks
   subtasks: Subtask[];
+}
+
+export function getTaskAssignees(task: Pick<TaskItem, 'assigneeId' | 'assigneeIds'>): MemberId[] {
+  if (Array.isArray(task.assigneeIds) && task.assigneeIds.length > 0) {
+    return Array.from(new Set(task.assigneeIds));
+  }
+  return [task.assigneeId];
+}
+
+export function formatAssigneeNames(ids: MemberId[]): string {
+  const names = ids
+    .map((id) => TEAM_MEMBERS.find((m) => m.id === id)?.name)
+    .filter(Boolean) as string[];
+  if (names.length <= 1) return names[0] ?? 'Оля';
+  if (names.length === 2) return `${names[0]} и ${names[1]}`;
+  return names.join(', ');
 }
 
 export interface ProjectItem {

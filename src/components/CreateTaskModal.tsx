@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Plus, Trash2, Calendar, Flag, FolderKanban, ListChecks } from 'lucide-react';
+import { X, Plus, Trash2, Calendar, Flag, FolderKanban, ListChecks, Check } from 'lucide-react';
 import {
   getLocalDateStr,
   MemberId,
@@ -31,7 +31,7 @@ export function CreateTaskModal({
 }: CreateTaskModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [assigneeId, setAssigneeId] = useState<MemberId>(defaultAssigneeId ?? 'olya');
+  const [assigneeIds, setAssigneeIds] = useState<MemberId[]>([defaultAssigneeId ?? 'olya']);
   const [projectId, setProjectId] = useState<string>(defaultProjectId ?? projects[0]?.id ?? 'proj-web');
   const [priority, setPriority] = useState<TaskPriority>('high');
   const [dueDate, setDueDate] = useState<string>(getLocalDateStr(0));
@@ -44,7 +44,7 @@ export function CreateTaskModal({
     if (open) {
       setTitle('');
       setDescription('');
-      setAssigneeId(defaultAssigneeId ?? 'olya');
+      setAssigneeIds([defaultAssigneeId ?? 'olya']);
       setProjectId(defaultProjectId ?? projects[0]?.id ?? 'proj-web');
       setPriority('high');
       setDueDate(getLocalDateStr(0));
@@ -54,6 +54,15 @@ export function CreateTaskModal({
       setTimeout(() => titleRef.current?.focus(), 40);
     }
   }, [open, defaultProjectId, defaultAssigneeId, projects]);
+
+  const toggleAssignee = (id: MemberId) => {
+    setAssigneeIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 1 ? prev.filter((item) => item !== id) : prev;
+      }
+      return [...prev, id];
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -93,7 +102,8 @@ export function CreateTaskModal({
       title: trimmedTitle,
       description: description.trim(),
       projectId,
-      assigneeId,
+      assigneeId: assigneeIds[0] ?? 'olya',
+      assigneeIds,
       priority,
       status: 'todo',
       dueDate,
@@ -161,27 +171,37 @@ export function CreateTaskModal({
             />
           </div>
 
-          {/* Assignee selector (Оля, Алина, Витя) */}
+          {/* Multi-assignee selector (Оля, Алина, Витя) */}
           <div>
-            <label className="block text-[11.5px] font-semibold text-[#66657D] mb-2">
-              Исполнитель
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11.5px] font-semibold text-[#66657D]">
+                Исполнители
+              </label>
+              <span className="text-[10.5px] text-[#8A89A2]">
+                Можно выбрать 2+ ({assigneeIds.length} выбр.)
+              </span>
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {TEAM_MEMBERS.map((member) => {
-                const selected = assigneeId === member.id;
+                const selected = assigneeIds.includes(member.id);
                 return (
                   <button
                     key={member.id}
                     type="button"
-                    onClick={() => setAssigneeId(member.id)}
-                    className={`flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-2 rounded-xl border text-center sm:text-left transition-all cursor-pointer ${
+                    onClick={() => toggleAssignee(member.id)}
+                    className={`relative flex flex-col sm:flex-row items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 py-2 rounded-xl border text-center sm:text-left transition-all cursor-pointer ${
                       selected
                         ? 'border-[#6355E8] bg-[#F5F3FF] shadow-[0_0_0_2px_rgba(99,85,232,0.12)]'
                         : 'border-[#E6E6F2] bg-white hover:bg-[#FAF9FE]'
                     }`}
                   >
+                    {selected && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#6355E8] text-white flex items-center justify-center">
+                        <Check size={10} strokeWidth={3} />
+                      </span>
+                    )}
                     <PortraitAvatar person={member.avatarKey} size={28} />
-                    <div className="min-w-0 w-full">
+                    <div className="min-w-0 w-full pr-2">
                       <div className="text-[12.5px] sm:text-[13px] font-semibold text-[#17162E] leading-tight truncate">
                         {member.name}
                       </div>

@@ -24,6 +24,7 @@ export interface DbTaskRow {
   description: string;
   project_id: string;
   assignee_id: MemberId;
+  assignee_ids?: MemberId[] | null;
   priority: TaskPriority;
   status: TaskStatus;
   due_date: string;
@@ -48,12 +49,17 @@ export interface DbNotificationRow {
 }
 
 export function dbRowToTask(row: DbTaskRow): TaskItem {
+  const ids =
+    Array.isArray(row.assignee_ids) && row.assignee_ids.length > 0
+      ? Array.from(new Set(row.assignee_ids))
+      : [row.assignee_id];
   return {
     id: row.id,
     title: row.title,
     description: row.description ?? '',
     projectId: row.project_id,
-    assigneeId: row.assignee_id,
+    assigneeId: ids[0],
+    assigneeIds: ids,
     priority: row.priority,
     status: row.status,
     dueDate: row.due_date,
@@ -66,12 +72,17 @@ export function dbRowToTask(row: DbTaskRow): TaskItem {
 }
 
 export function taskToDbRow(task: TaskItem, source = 'web'): DbTaskRow {
+  const ids =
+    Array.isArray(task.assigneeIds) && task.assigneeIds.length > 0
+      ? Array.from(new Set(task.assigneeIds))
+      : [task.assigneeId];
   return {
     id: task.id,
     title: task.title,
     description: task.description ?? '',
     project_id: task.projectId,
-    assignee_id: task.assigneeId,
+    assignee_id: ids[0],
+    assignee_ids: ids,
     priority: task.priority,
     status: task.status,
     due_date: task.dueDate,

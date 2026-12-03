@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   formatDueLabel,
+  getTaskAssignees,
   MemberId,
   PRIORITY_META,
   ProjectItem,
@@ -158,20 +159,36 @@ export function TaskDetailDrawer({
             />
           </div>
 
-          {/* Assignee (Оля / Алина / Витя) */}
+          {/* Multi-Assignees (Оля / Алина / Витя) */}
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8BA3] mb-2">
-              Исполнитель
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8BA3]">
+                Исполнители
+              </span>
+              <span className="text-[10.5px] text-[#8A89A2]">можно выбрать 2+</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {TEAM_MEMBERS.map((m) => {
-                const active = task.assigneeId === m.id;
+                const currentIds = getTaskAssignees(task);
+                const active = currentIds.includes(m.id);
+                const toggleMember = () => {
+                  const nextIds: MemberId[] = active
+                    ? currentIds.length > 1
+                      ? currentIds.filter((id) => id !== m.id)
+                      : currentIds
+                    : [...currentIds, m.id];
+                  onUpdateTask({
+                    ...task,
+                    assigneeId: nextIds[0],
+                    assigneeIds: nextIds,
+                  });
+                };
                 return (
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => onUpdateTask({ ...task, assigneeId: m.id as MemberId })}
-                    className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-all cursor-pointer ${
+                    onClick={toggleMember}
+                    className={`relative flex items-center gap-2 px-2.5 py-2 rounded-xl border transition-all cursor-pointer ${
                       active
                         ? 'border-[#6355E8] bg-[#F5F3FF] text-[#17162E]'
                         : 'border-[#EAEAF4] bg-white hover:bg-[#FAF9FE] text-[#5B5A73]'
@@ -179,6 +196,11 @@ export function TaskDetailDrawer({
                   >
                     <PortraitAvatar person={m.avatarKey} size={24} />
                     <span className="text-[12.5px] font-semibold truncate">{m.name}</span>
+                    {active && (
+                      <span className="ml-auto w-4 h-4 rounded-full bg-[#6355E8] text-white flex items-center justify-center shrink-0">
+                        <Check size={10} strokeWidth={3} />
+                      </span>
+                    )}
                   </button>
                 );
               })}

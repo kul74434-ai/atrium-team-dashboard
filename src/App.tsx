@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import {
   createInitialTasks,
+  formatAssigneeNames,
   formatDueLabel,
   formatRussianTodayHeader,
   getLocalDateStr,
+  getTaskAssignees,
   INITIAL_NOTIFICATIONS,
   INITIAL_PROJECTS,
   MemberId,
@@ -30,7 +32,7 @@ import {
   TeamNotification,
 } from './data/teamData';
 import { Sidebar } from './components/Sidebar';
-import { PortraitAvatar } from './components/Avatars';
+import { AssigneeAvatarGroup, PortraitAvatar } from './components/Avatars';
 import {
   OnTimeSlaCard,
   TeamPulseCard,
@@ -208,7 +210,7 @@ export function App() {
               prev.some((t) => t.id === incoming.id) ? prev : [incoming, ...prev]
             );
             if (raw.source === 'telegram') {
-              const who = TEAM_MEMBERS.find((m) => m.id === incoming.assigneeId)?.name ?? '';
+              const who = formatAssigneeNames(getTaskAssignees(incoming));
               showToast({
                 id: `tg-in-${incoming.id}`,
                 title: `Новая задача из Telegram · ${who}`,
@@ -295,7 +297,9 @@ export function App() {
 
   const filteredTodayTasks = useMemo(() => {
     if (heroFilterMember === 'all') return activeTasksSorted;
-    return activeTasksSorted.filter((t) => t.assigneeId === heroFilterMember);
+    return activeTasksSorted.filter((t) =>
+      getTaskAssignees(t).includes(heroFilterMember)
+    );
   }, [activeTasksSorted, heroFilterMember]);
 
   const visibleTodayTasks = filteredTodayTasks.slice(0, 5);
@@ -322,7 +326,7 @@ export function App() {
       if (completingIds[task.id]) return;
 
       const snapshot: TaskItem = { ...task };
-      const assignee = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+      const assigneeLabel = formatAssigneeNames(getTaskAssignees(task));
 
       setCompletingIds((prev) => ({ ...prev, [task.id]: true }));
 
@@ -382,7 +386,7 @@ export function App() {
 
         showToast({
           id: `toast-${task.id}-${Date.now()}`,
-          title: `Задача выполнена · ${assignee.name}`,
+          title: `Задача выполнена · ${assigneeLabel}`,
           subtitle: task.title,
           undoTask: snapshot,
         });
@@ -404,7 +408,7 @@ export function App() {
   const handleCreateTask = useCallback(
     (newTask: TaskItem) => {
       setTasks((prev) => [newTask, ...prev]);
-      const assignee = TEAM_MEMBERS.find((m) => m.id === newTask.assigneeId)!;
+      const assigneeLabel = formatAssigneeNames(getTaskAssignees(newTask));
       if (supabase) {
         void supabase.from('tasks').insert(taskToDbRow(newTask, 'web'));
         const pName =
@@ -413,7 +417,7 @@ export function App() {
       }
       showToast({
         id: `toast-new-${newTask.id}`,
-        title: `Задача поставлена · ${assignee.name}`,
+        title: `Задача поставлена · ${assigneeLabel}`,
         subtitle: newTask.title,
       });
     },
@@ -472,20 +476,36 @@ export function App() {
     [showToast]
   );
 
-  const handleReassignTask = useCallback(
-    (taskId: string, assigneeId: MemberId) => {
-      const member = TEAM_MEMBERS.find((m) => m.id === assigneeId)!;
+  const handleToggleTaskAssignee = useCallback(
+    (taskId: string, memberId: MemberId) => {
       setTasks((prev) =>
-        prev.map((t) => (t.id === taskId ? { ...t, assigneeId } : t))
+        prev.map((t) => {
+          if (t.id !== taskId) return t;
+          const current = getTaskAssignees(t);
+          const nextIds: MemberId[] = current.includes(memberId)
+            ? current.length > 1
+              ? current.filter((id) => id !== memberId)
+              : current
+            : [...current, memberId];
+          const updated: TaskItem = {
+            ...t,
+            assigneeId: nextIds[0],
+            assigneeIds: nextIds,
+          };
+          if (supabase) {
+            void supabase
+              .from('tasks')
+              .update({ assignee_id: nextIds[0], assignee_ids: nextIds })
+              .eq('id', taskId);
+          }
+          showToast({
+            id: `toast-assign-${Date.now()}`,
+            title: `Исполнители: ${formatAssigneeNames(nextIds)}`,
+            subtitle: t.title,
+          });
+          return updated;
+        })
       );
-      if (supabase) {
-        void supabase.from('tasks').update({ assignee_id: assigneeId }).eq('id', taskId);
-      }
-      showToast({
-        id: `toast-assign-${Date.now()}`,
-        title: `Исполнитель изменён: ${member.name}`,
-        subtitle: 'Задача перенесена в колонку участника',
-      });
     },
     [showToast]
   );
@@ -641,7 +661,7 @@ export function App() {
               completingIds={completingIds}
               onSelectTask={(task) => setSelectedTaskId(task.id)}
               onCompleteTask={handleCompleteTask}
-              onReassignTask={handleReassignTask}
+              onToggleAssignee={handleToggleTaskAssignee}
               onOpenNewTask={(opts) => setNewTaskModal({ open: true, ...opts })}
               onBackToday={() => {
                 setActiveSection('today');
@@ -687,7 +707,9 @@ export function App() {
                 {/* 3 Glassmorphic Team Member Cards: Оля, Алина, Витя */}
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {TEAM_MEMBERS.map((member) => {
-                    const mActive = activeTasksSorted.filter((t) => t.assigneeId === member.id);
+                    const mActive = activeTasksSorted.filter((t) =>
+                      getTaskAssignees(t).includes(member.id)
+                    );
                     const mSubs = mActive.flatMap((t) => t.subtasks);
                     const mSubsDone = mSubs.filter((s) => s.done).length;
                     const topTask = mActive[0];
@@ -820,7 +842,8 @@ export function App() {
                     ) : (
                       <div className="divide-y divide-[#F2F2F8]">
                         {visibleTodayTasks.map((task) => {
-                          const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                          const assignees = getTaskAssignees(task);
+                          const assigneeLabel = formatAssigneeNames(assignees);
                           const project = projects.find((p) => p.id === task.projectId);
                           const due = formatDueLabel(task.dueDate, task.dueTime);
                           const doneSubs = task.subtasks.filter((s) => s.done).length;
@@ -845,14 +868,14 @@ export function App() {
                                   onClick={() => setSelectedTaskId(task.id)}
                                   className="flex items-start sm:items-center gap-3 min-w-0 flex-1 cursor-pointer"
                                 >
-                                  <PortraitAvatar person={member.avatarKey} size={35} />
+                                  <AssigneeAvatarGroup memberIds={assignees} size={35} />
                                   <div className="min-w-0 flex-1">
                                     <div className="text-[13.5px] font-semibold text-[#17162E] sm:truncate leading-snug">
                                       {task.title}
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-1 sm:mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
                                       <span className="font-medium text-[#54536E]">
-                                        {member.name}
+                                        {assigneeLabel}
                                       </span>
                                       <span>·</span>
                                       <span className="truncate">{project?.name}</span>
@@ -960,7 +983,7 @@ export function App() {
                     ) : (
                       <div className="space-y-2.5">
                         {dueTodaySchedule.map((task) => {
-                          const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                          const assignees = getTaskAssignees(task);
                           const proj = projects.find((p) => p.id === task.projectId);
                           const due = formatDueLabel(task.dueDate, task.dueTime);
                           return (
@@ -976,13 +999,14 @@ export function App() {
                               >
                                 {due.isOverdue ? 'Срок!' : task.dueTime ?? 'Сег.'}
                               </span>
-                              <PortraitAvatar person={member.avatarKey} size={30} />
+                              <AssigneeAvatarGroup memberIds={assignees} size={30} />
                               <div className="min-w-0 flex-1">
                                 <div className="text-[12.5px] font-semibold text-[#17162E] group-hover:text-[#5B4CE2] transition-colors truncate leading-snug">
                                   {task.title}
                                 </div>
                                 <div className="text-[11px] text-[#83829A] truncate mt-0.5">
-                                  {member.name} · {proj?.name} · {STATUS_META[task.status].label}
+                                  {formatAssigneeNames(assignees)} · {proj?.name} ·{' '}
+                                  {STATUS_META[task.status].label}
                                 </div>
                               </div>
                             </button>

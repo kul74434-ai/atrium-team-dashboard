@@ -96,6 +96,12 @@ begin
   end if;
 end $$;
 
+-- Grant schema & table privileges for Supabase roles
+grant usage on schema public to anon, authenticated, service_role;
+grant all privileges on all tables in schema public to anon, authenticated, service_role;
+grant all privileges on all sequences in schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+
 -- Seed starter projects if empty
 insert into public.projects (id, name, description, color)
 values

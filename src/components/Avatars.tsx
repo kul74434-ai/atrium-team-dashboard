@@ -128,6 +128,34 @@ export function PortraitAvatar({
   );
 }
 
+export function AssigneeAvatarGroup({
+  memberIds,
+  size = 34,
+}: {
+  memberIds: ('olya' | 'alina' | 'vitya')[];
+  size?: number;
+}) {
+  const unique = Array.from(new Set(memberIds));
+  if (unique.length <= 1) {
+    return <PortraitAvatar person={unique[0] ?? 'olya'} size={size} />;
+  }
+
+  const miniSize = Math.max(22, Math.round(size * 0.78));
+  return (
+    <div className="flex items-center -space-x-2 shrink-0" style={{ minWidth: size }}>
+      {unique.map((id, idx) => (
+        <div key={id} style={{ zIndex: unique.length - idx }}>
+          <PortraitAvatar
+            person={id}
+            size={miniSize}
+            className="ring-2 ring-white"
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function EntityAvatar({
   avatarKey,
   size = 34,

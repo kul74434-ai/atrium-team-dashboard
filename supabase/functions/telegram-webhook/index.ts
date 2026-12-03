@@ -84,12 +84,28 @@ function formatDueHuman(dueDate: string, dueTime?: string | null): string {
 interface ParsedTaskInput {
   title: string;
   description: string;
-  assigneeId: MemberId;
+  assigneeIds: MemberId[];
   priority: Priority;
   dueDate: string;
   dueTime: string | null;
   projectId: string;
   subtasks: { id: string; title: string; done: boolean }[];
+}
+
+function getRowAssignees(task: Record<string, unknown>): MemberId[] {
+  const arr = task.assignee_ids;
+  if (Array.isArray(arr) && arr.length > 0) {
+    return Array.from(new Set(arr.filter((v): v is MemberId => v === 'olya' || v === 'alina' || v === 'vitya')));
+  }
+  const single = task.assignee_id as MemberId | undefined;
+  return [single && MEMBER_NAMES[single] ? single : 'olya'];
+}
+
+function formatAssigneesRu(ids: MemberId[]): string {
+  const names = ids.map((id) => MEMBER_NAMES[id] ?? id);
+  if (names.length <= 1) return names[0] ?? 'Оля';
+  if (names.length === 2) return `${names[0]} и ${names[1]}`;
+  return names.join(', ');
 }
 
 function parseFreeformTask(
@@ -126,18 +142,25 @@ function parseFreeformTask(
 
   let working = mainLine;
 
-  // 2. Detect assignee (Оля / Алина / Витя)
-  let assigneeId: MemberId = 'olya';
-  if (/\b(?:вит[яеюи]|виктор[ауе]?)\b/i.test(working)) {
-    assigneeId = 'vitya';
-    working = working.replace(/\b(?:вит[яеюи]|виктор[ауе]?)\b[,:\-—\s]*/i, ' ');
-  } else if (/\bалин[аеуы]\b/i.test(working)) {
-    assigneeId = 'alina';
-    working = working.replace(/\bалин[аеуы]\b[,:\-—\s]*/i, ' ');
-  } else if (/\b(?:ол[яеюи]|ольг[аеуи])\b/i.test(working)) {
-    assigneeId = 'olya';
-    working = working.replace(/\b(?:ол[яеюи]|ольг[аеуи])\b[,:\-—\s]*/i, ' ');
+  // 2. Detect ALL mentioned assignees (Оля, Алина, Витя) — supports 1, 2, or 3 people!
+  const foundAssignees: MemberId[] = [];
+  if (/(?:^|[\s,.:;+—-])(?:ол[яеюи]|ольг[аеуи])(?=$|[\s,.:;+—-])/i.test(working)) {
+    foundAssignees.push('olya');
+    working = working.replace(/(?:^|[\s,.:;+—-])(?:ол[яеюи]|ольг[аеуи])[,:\-—\s]*/gi, ' ');
   }
+  if (/(?:^|[\s,.:;+—-])алин[аеуы](?=$|[\s,.:;+—-])/i.test(working)) {
+    foundAssignees.push('alina');
+    working = working.replace(/(?:^|[\s,.:;+—-])алин[аеуы][,:\-—\s]*/gi, ' ');
+  }
+  if (/(?:^|[\s,.:;+—-])(?:вит[яеюи]|виктор[ауе]?)(?=$|[\s,.:;+—-])/i.test(working)) {
+    foundAssignees.push('vitya');
+    working = working.replace(/(?:^|[\s,.:;+—-])(?:вит[яеюи]|виктор[ауе]?)[,:\-—\s]*/gi, ' ');
+  }
+  // Remove leftover leading conjunctions like "и" or "+" when 2 names were stripped
+  if (foundAssignees.length >= 2) {
+    working = working.replace(/^\s*(?:и|\+|&)\s*/i, ' ');
+  }
+  const assigneeIds: MemberId[] = foundAssignees.length > 0 ? foundAssignees : ['olya'];
 
   // 3. Detect priority
   let priority: Priority = 'medium';
@@ -217,7 +240,7 @@ function parseFreeformTask(
   return {
     title: cleanTitle,
     description: extraLines.length > 0 && subtasks.length === 0 ? extraLines.join('\n') : '',
-    assigneeId,
+    assigneeIds,
     priority,
     dueDate,
     dueTime,
@@ -236,7 +259,9 @@ function buildTaskCardText(task: Record<string, unknown>, projectName: string, h
           .join('\n')
       : '';
 
-  const assignee = MEMBER_NAMES[(task.assignee_id as MemberId) ?? 'olya'] ?? 'Оля';
+  const assignees = getRowAssignees(task);
+  const assigneeLabel = formatAssigneesRu(assignees);
+  const assigneeTitle = assignees.length > 1 ? 'Исполнители' : 'Исполнитель';
   const priority = PRIORITY_LABELS[(task.priority as Priority) ?? 'medium'];
   const status = STATUS_LABELS[(task.status as Status) ?? 'todo'];
   const due = formatDueHuman(String(task.due_date ?? getDateStr(0)), task.due_time as string | null);
@@ -244,14 +269,14 @@ function buildTaskCardText(task: Record<string, unknown>, projectName: string, h
   return (
     `${header}\n\n` +
     `<b>${escapeHtml(String(task.title ?? ''))}</b>\n` +
-    `Исполнитель: <b>${assignee}</b> · Проект: ${escapeHtml(projectName)}\n` +
+    `${assigneeTitle}: <b>${assigneeLabel}</b> · Проект: ${escapeHtml(projectName)}\n` +
     `Приоритет: ${priority} · Статус: ${status}\n` +
     `Срок: ${due}` +
     subsBlock
   );
 }
 
-function buildTaskKeyboard(taskId: string, assigneeId: string, isAssigneeView = false) {
+function buildTaskKeyboard(taskId: string, assigneeIds: MemberId[], isAssigneeView = false) {
   if (isAssigneeView) {
     return {
       inline_keyboard: [
@@ -268,9 +293,9 @@ function buildTaskKeyboard(taskId: string, assigneeId: string, isAssigneeView = 
   return {
     inline_keyboard: [
       [
-        { text: `${assigneeId === 'olya' ? '✓ ' : ''}Оля`, callback_data: `as:${taskId}:olya` },
-        { text: `${assigneeId === 'alina' ? '✓ ' : ''}Алина`, callback_data: `as:${taskId}:alina` },
-        { text: `${assigneeId === 'vitya' ? '✓ ' : ''}Витя`, callback_data: `as:${taskId}:vitya` },
+        { text: `${assigneeIds.includes('olya') ? '✓ ' : ''}Оля`, callback_data: `as:${taskId}:olya` },
+        { text: `${assigneeIds.includes('alina') ? '✓ ' : ''}Алина`, callback_data: `as:${taskId}:alina` },
+        { text: `${assigneeIds.includes('vitya') ? '✓ ' : ''}Витя`, callback_data: `as:${taskId}:vitya` },
       ],
       [
         { text: '🔴 Срочно', callback_data: `pr:${taskId}:urgent` },
@@ -322,48 +347,46 @@ Deno.serve(async (req) => {
     if (url.searchParams.get('action') === 'notify') {
       const { type, task, projectName } = body;
       if (task) {
+        const assignees: MemberId[] =
+          Array.isArray(task.assigneeIds) && task.assigneeIds.length > 0
+            ? task.assigneeIds
+            : [task.assigneeId ?? 'olya'];
+
+        const dbLike = {
+          title: task.title,
+          assignee_id: assignees[0],
+          assignee_ids: assignees,
+          priority: task.priority,
+          status: type === 'review' ? 'review' : task.status,
+          due_date: task.dueDate,
+          due_time: task.dueTime,
+          subtasks: task.subtasks,
+        };
+
         if (type === 'created') {
-          await notifyMember(
-            task.assigneeId,
-            buildTaskCardText(
-              {
-                title: task.title,
-                assignee_id: task.assigneeId,
-                priority: task.priority,
-                status: task.status,
-                due_date: task.dueDate,
-                due_time: task.dueTime,
-                subtasks: task.subtasks,
-              },
-              projectName ?? 'Проект',
-              '📌 Вам поставили новую задачу'
-            ),
-            buildTaskKeyboard(task.id, task.assigneeId, true)
-          );
+          for (const memberId of assignees) {
+            await notifyMember(
+              memberId,
+              buildTaskCardText(dbLike, projectName ?? 'Проект', '📌 Вам поставили новую задачу'),
+              buildTaskKeyboard(task.id, assignees, true)
+            );
+          }
         } else if (type === 'review') {
           await notifyMember(
             'lead',
             buildTaskCardText(
-              {
-                title: task.title,
-                assignee_id: task.assigneeId,
-                priority: task.priority,
-                status: 'review',
-                due_date: task.dueDate,
-                due_time: task.dueTime,
-                subtasks: task.subtasks,
-              },
+              dbLike,
               projectName ?? 'Проект',
-              `👀 Задача на проверке · ${MEMBER_NAMES[task.assigneeId as MemberId]}`
+              `👀 Задача на проверке · ${formatAssigneesRu(assignees)}`
             ),
-            buildTaskKeyboard(task.id, task.assigneeId, false)
+            buildTaskKeyboard(task.id, assignees, false)
           );
         } else if (type === 'done') {
           await notifyMember(
             'lead',
-            `✅ <b>Задача выполнена</b>\n${escapeHtml(task.title)}\nИсполнитель: ${
-              MEMBER_NAMES[task.assigneeId as MemberId] ?? ''
-            }`
+            `✅ <b>Задача выполнена</b>\n${escapeHtml(task.title)}\nИсполнители: ${formatAssigneesRu(
+              assignees
+            )}`
           );
         }
       }
@@ -424,7 +447,26 @@ Deno.serve(async (req) => {
 
       if ((action === 'as' || action === 'pr' || action === 'st') && taskId && value) {
         const patch: Record<string, unknown> = {};
-        if (action === 'as') patch.assignee_id = value;
+        let addedAssignee: MemberId | null = null;
+
+        if (action === 'as') {
+          const { data: existing } = await supabase
+            .from('tasks')
+            .select('assignee_id, assignee_ids')
+            .eq('id', taskId)
+            .maybeSingle();
+          const current = existing ? getRowAssignees(existing) : ['olya' as MemberId];
+          const target = value as MemberId;
+          let nextIds: MemberId[];
+          if (current.includes(target)) {
+            nextIds = current.length > 1 ? current.filter((id) => id !== target) : current;
+          } else {
+            nextIds = [...current, target];
+            addedAssignee = target;
+          }
+          patch.assignee_id = nextIds[0];
+          patch.assignee_ids = nextIds;
+        }
         if (action === 'pr') patch.priority = value;
         if (action === 'st') {
           patch.status = value;
@@ -442,13 +484,20 @@ Deno.serve(async (req) => {
           .single();
 
         if (updated) {
+          const updatedAssignees = getRowAssignees(updated);
           const { data: proj } = await supabase
             .from('projects')
             .select('name')
             .eq('id', updated.project_id)
             .maybeSingle();
 
-          await tgCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Обновлено ✓' });
+          await tgCall('answerCallbackQuery', {
+            callback_query_id: cb.id,
+            text:
+              action === 'as'
+                ? `Исполнители: ${formatAssigneesRu(updatedAssignees)}`
+                : 'Обновлено ✓',
+          });
           await tgCall('editMessageText', {
             chat_id: chatId,
             message_id: messageId,
@@ -458,14 +507,14 @@ Deno.serve(async (req) => {
               updated.status === 'done' ? '🎉 Задача выполнена' : '✅ Задача обновлена на дашборде'
             ),
             parse_mode: 'HTML',
-            reply_markup: buildTaskKeyboard(updated.id, updated.assignee_id, false),
+            reply_markup: buildTaskKeyboard(updated.id, updatedAssignees, false),
           });
 
-          if (action === 'as') {
+          if (addedAssignee) {
             await notifyMember(
-              updated.assignee_id,
-              buildTaskCardText(updated, proj?.name ?? 'Проект', '📌 Вам назначили задачу'),
-              buildTaskKeyboard(updated.id, updated.assignee_id, true),
+              addedAssignee,
+              buildTaskCardText(updated, proj?.name ?? 'Проект', '📌 Вас добавили в задачу'),
+              buildTaskKeyboard(updated.id, updatedAssignees, true),
               chatId
             );
           } else if (action === 'st' && value === 'review') {
@@ -474,9 +523,9 @@ Deno.serve(async (req) => {
               buildTaskCardText(
                 updated,
                 proj?.name ?? 'Проект',
-                `👀 Задача на проверке · ${MEMBER_NAMES[updated.assignee_id as MemberId]}`
+                `👀 Задача на проверке · ${formatAssigneesRu(updatedAssignees)}`
               ),
-              buildTaskKeyboard(updated.id, updated.assignee_id, false),
+              buildTaskKeyboard(updated.id, updatedAssignees, false),
               chatId
             );
           }
@@ -537,7 +586,7 @@ Deno.serve(async (req) => {
           });
         } else {
           const lines = activeTasks.map((t, i) => {
-            const who = MEMBER_NAMES[(t.assignee_id as MemberId) ?? 'olya'];
+            const who = formatAssigneesRu(getRowAssignees(t));
             const due = formatDueHuman(t.due_date, t.due_time);
             const pr = t.priority === 'urgent' ? '🔴 ' : t.priority === 'high' ? '🟠 ' : '';
             return `${i + 1}. ${pr}<b>${escapeHtml(t.title)}</b>\n   ${who} · ${due}`;
@@ -586,7 +635,8 @@ Deno.serve(async (req) => {
         title: parsed.title,
         description: parsed.description,
         project_id: parsed.projectId,
-        assignee_id: parsed.assigneeId,
+        assignee_id: parsed.assigneeIds[0],
+        assignee_ids: parsed.assigneeIds,
         priority: parsed.priority,
         status: 'todo',
         due_date: parsed.dueDate,
@@ -608,32 +658,34 @@ Deno.serve(async (req) => {
       // Insert live notification for dashboard bell
       await supabase.from('notifications').insert({
         id: `notif-tg-${Date.now()}`,
-        title: `Новая задача из Telegram · ${MEMBER_NAMES[parsed.assigneeId]}`,
+        title: `Новая задача из Telegram · ${formatAssigneesRu(parsed.assigneeIds)}`,
         subtitle: parsed.title,
         category: parsed.priority === 'urgent' ? 'urgent' : 'info',
         urgent_tag: parsed.priority === 'urgent',
         unread: true,
-        avatar_key: parsed.assigneeId,
+        avatar_key: parsed.assigneeIds[0],
         linked_task_id: taskId,
       });
 
       const projName = projects.find((p) => p.id === parsed.projectId)?.name ?? 'Запуск сайта';
 
-      // Reply to sender with quick edit/reassign buttons
+      // Reply to sender with quick edit/multi-assignee toggle buttons
       await tgCall('sendMessage', {
         chat_id: chatId,
         text: buildTaskCardText(newRow, projName),
         parse_mode: 'HTML',
-        reply_markup: buildTaskKeyboard(taskId, parsed.assigneeId, false),
+        reply_markup: buildTaskKeyboard(taskId, parsed.assigneeIds, false),
       });
 
-      // Notify assignee in DM if linked and not the sender themselves
-      await notifyMember(
-        parsed.assigneeId,
-        buildTaskCardText(newRow, projName, '📌 Вам поставили новую задачу'),
-        buildTaskKeyboard(taskId, parsed.assigneeId, true),
-        chatId
-      );
+      // Notify EVERY assigned member in DM if linked and not the sender themselves
+      for (const memberId of parsed.assigneeIds) {
+        await notifyMember(
+          memberId,
+          buildTaskCardText(newRow, projName, '📌 Вам поставили новую задачу'),
+          buildTaskKeyboard(taskId, parsed.assigneeIds, true),
+          chatId
+        );
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), {

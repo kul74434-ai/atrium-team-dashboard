@@ -11,8 +11,10 @@ import {
   Settings,
 } from 'lucide-react';
 import {
+  formatAssigneeNames,
   formatDueLabel,
   getLocalDateStr,
+  getTaskAssignees,
   MemberId,
   NavSection,
   PRIORITY_META,
@@ -22,7 +24,7 @@ import {
   TaskPriority,
   TEAM_MEMBERS,
 } from '../data/teamData';
-import { PortraitAvatar } from './Avatars';
+import { AssigneeAvatarGroup, PortraitAvatar } from './Avatars';
 import { OnTimeSlaCard, TeamPulseCard, WeeklyTasksChart } from './Charts';
 
 interface SecondaryViewsProps {
@@ -33,7 +35,7 @@ interface SecondaryViewsProps {
   completingIds: Record<string, boolean>;
   onSelectTask: (task: TaskItem) => void;
   onCompleteTask: (task: TaskItem) => void;
-  onReassignTask: (taskId: string, assigneeId: MemberId) => void;
+  onToggleAssignee: (taskId: string, memberId: MemberId) => void;
   onOpenNewTask: (opts?: { projectId?: string; assigneeId?: MemberId }) => void;
   onBackToday: () => void;
   onResetDemoData: () => void;
@@ -49,7 +51,7 @@ export function SecondaryViews({
   completingIds,
   onSelectTask,
   onCompleteTask,
-  onReassignTask,
+  onToggleAssignee,
   onOpenNewTask,
   onBackToday,
   onResetDemoData,
@@ -62,7 +64,8 @@ export function SecondaryViews({
   const todayStr = getLocalDateStr(0);
 
   const renderTaskRow = (task: TaskItem) => {
-    const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+    const assignees = getTaskAssignees(task);
+    const assigneeLabel = formatAssigneeNames(assignees);
     const project = projects.find((p) => p.id === task.projectId);
     const due = formatDueLabel(task.dueDate, task.dueTime);
     const doneSubs = task.subtasks.filter((s) => s.done).length;
@@ -77,7 +80,7 @@ export function SecondaryViews({
           onClick={() => onSelectTask(task)}
           className="flex items-start sm:items-center gap-3 min-w-0 flex-1 cursor-pointer"
         >
-          <PortraitAvatar person={member.avatarKey} size={34} />
+          <AssigneeAvatarGroup memberIds={assignees} size={34} />
           <div className="min-w-0 flex-1">
             <div
               className={`text-[13.5px] font-semibold leading-snug sm:truncate ${
@@ -87,7 +90,7 @@ export function SecondaryViews({
               {task.title}
             </div>
             <div className="flex items-center gap-1.5 mt-1 sm:mt-0.5 flex-wrap text-[11.5px] text-[#7D7C94]">
-              <span className="font-medium text-[#54536E]">{member.name}</span>
+              <span className="font-medium text-[#54536E]">{assigneeLabel}</span>
               <span>·</span>
               {project && (
                 <span className="inline-flex items-center gap-1">
@@ -249,10 +252,12 @@ export function SecondaryViews({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
           {TEAM_MEMBERS.map((member) => {
             const memberActive = tasks
-              .filter((t) => t.assigneeId === member.id && t.status !== 'done')
+              .filter(
+                (t) => getTaskAssignees(t).includes(member.id) && t.status !== 'done'
+              )
               .sort((a, b) => PRIORITY_META[a.priority].rank - PRIORITY_META[b.priority].rank);
             const memberDone = tasks.filter(
-              (t) => t.assigneeId === member.id && t.status === 'done'
+              (t) => getTaskAssignees(t).includes(member.id) && t.status === 'done'
             ).length;
             const subsAll = memberActive.flatMap((t) => t.subtasks);
             const subsDone = subsAll.filter((s) => s.done).length;
@@ -359,25 +364,36 @@ export function SecondaryViews({
                             )}
                           </div>
 
-                          {/* Quick reassign + Done row */}
+                          {/* Quick multi-assignee toggle pills + Done */}
                           <div className="pt-2 border-t border-[#F4F4FA] flex items-center justify-between gap-2">
-                            <select
-                              value={task.assigneeId}
-                              onChange={(e) =>
-                                onReassignTask(task.id, e.target.value as MemberId)
-                              }
-                              className="text-[11px] font-medium text-[#66657D] bg-[#F6F6FB] rounded-lg px-2 py-1 border border-transparent hover:border-[#DCD8FA] focus:outline-none cursor-pointer"
-                            >
-                              {TEAM_MEMBERS.map((m) => (
-                                <option key={m.id} value={m.id}>
-                                  → {m.name}
-                                </option>
-                              ))}
-                            </select>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {TEAM_MEMBERS.map((m) => {
+                                const assigned = getTaskAssignees(task).includes(m.id);
+                                return (
+                                  <button
+                                    key={m.id}
+                                    type="button"
+                                    onClick={() => onToggleAssignee(task.id, m.id)}
+                                    title={
+                                      assigned
+                                        ? `Снять ${m.name} с задачи`
+                                        : `Добавить ${m.name} к задаче`
+                                    }
+                                    className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                      assigned
+                                        ? 'bg-[#6355E8] text-white'
+                                        : 'bg-[#F4F4FA] text-[#7D7C94] hover:bg-[#EAE8FB] hover:text-[#4F42D6]'
+                                    }`}
+                                  >
+                                    {m.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
 
                             <button
                               onClick={() => onCompleteTask(task)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F0FF] hover:bg-[#6355E8] text-[#5B4CE2] hover:text-white transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F0FF] hover:bg-[#6355E8] text-[#5B4CE2] hover:text-white transition-colors cursor-pointer shrink-0"
                             >
                               Готово
                             </button>
@@ -424,8 +440,12 @@ export function SecondaryViews({
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {TEAM_MEMBERS.map((m, i) => {
-              const active = tasks.filter((t) => t.assigneeId === m.id && t.status !== 'done');
-              const done = tasks.filter((t) => t.assigneeId === m.id && t.status === 'done');
+              const active = tasks.filter(
+                (t) => getTaskAssignees(t).includes(m.id) && t.status !== 'done'
+              );
+              const done = tasks.filter(
+                (t) => getTaskAssignees(t).includes(m.id) && t.status === 'done'
+              );
               const overdue = active.filter((t) => t.dueDate < todayStr).length;
               const baseOnTime = [94, 91, 86][i] ?? 90;
               const avgTime = ['3ч 20м', '3ч 45м', '3ч 35м'][i] ?? '3ч 30м';
@@ -599,7 +619,9 @@ export function SecondaryViews({
       if (statusFilter === 'done') return t.status === 'done';
       return true;
     })
-    .filter((t) => (memberFilter === 'all' ? true : t.assigneeId === memberFilter))
+    .filter((t) =>
+      memberFilter === 'all' ? true : getTaskAssignees(t).includes(memberFilter)
+    )
     .filter((t) => (priorityFilter === 'all' ? true : t.priority === priorityFilter))
     .sort((a, b) => {
       if (a.status === 'done' && b.status !== 'done') return 1;

@@ -9,15 +9,17 @@ import {
   Clock,
 } from 'lucide-react';
 import {
+  formatAssigneeNames,
   formatDueLabel,
   getLocalDateStr,
+  getTaskAssignees,
   NavSection,
   PRIORITY_META,
   ProjectItem,
   TaskItem,
   TEAM_MEMBERS,
 } from '../data/teamData';
-import { PortraitAvatar } from './Avatars';
+import { AssigneeAvatarGroup, PortraitAvatar } from './Avatars';
 
 interface CommandPaletteProps {
   open: boolean;
@@ -77,12 +79,12 @@ export function CommandPalette({
     if (!q) return tasks.filter((t) => t.status !== 'done').slice(0, 3);
     return tasks
       .filter((t) => {
-        const assignee = TEAM_MEMBERS.find((m) => m.id === t.assigneeId)?.name.toLowerCase() ?? '';
+        const assigneeText = formatAssigneeNames(getTaskAssignees(t)).toLowerCase();
         const proj = projects.find((p) => p.id === t.projectId)?.name.toLowerCase() ?? '';
         const subMatch = t.subtasks.some((s) => s.title.toLowerCase().includes(q));
         return (
           t.title.toLowerCase().includes(q) ||
-          assignee.includes(q) ||
+          assigneeText.includes(q) ||
           proj.includes(q) ||
           subMatch
         );
@@ -178,7 +180,7 @@ export function CommandPalette({
                   {urgentTasks.length === 1 ? 'задача' : 'задачи'} со сроком сегодня или просрочкой:
                 </p>
                 {urgentTasks.map((task) => {
-                  const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                  const assignees = getTaskAssignees(task);
                   const due = formatDueLabel(task.dueDate, task.dueTime);
                   return (
                     <button
@@ -190,14 +192,14 @@ export function CommandPalette({
                       className="w-full text-left flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-[#ECECF6] hover:border-[#CFC9FA] transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <PortraitAvatar person={member.avatarKey} size={28} />
+                        <AssigneeAvatarGroup memberIds={assignees} size={28} />
                         <div className="min-w-0">
                           <div className="text-[12.5px] font-semibold text-[#17162E] truncate">
                             {task.title}
                           </div>
                           <div className="text-[11px] text-[#7D7C94]">
-                            {member.name} · подзадач {task.subtasks.filter((s) => s.done).length}/
-                            {task.subtasks.length}
+                            {formatAssigneeNames(assignees)} · подзадач{' '}
+                            {task.subtasks.filter((s) => s.done).length}/{task.subtasks.length}
                           </div>
                         </div>
                       </div>
@@ -218,7 +220,7 @@ export function CommandPalette({
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {TEAM_MEMBERS.map((m) => {
                   const active = tasks.filter(
-                    (t) => t.assigneeId === m.id && t.status !== 'done'
+                    (t) => getTaskAssignees(t).includes(m.id) && t.status !== 'done'
                   );
                   const urgent = active.filter(
                     (t) => t.priority === 'urgent' || t.dueDate < todayStr
@@ -263,7 +265,7 @@ export function CommandPalette({
             ) : (
               <div className="space-y-0.5">
                 {matchingTasks.map((task, idx) => {
-                  const member = TEAM_MEMBERS.find((m) => m.id === task.assigneeId)!;
+                  const assigneeNames = formatAssigneeNames(getTaskAssignees(task));
                   const due = formatDueLabel(task.dueDate, task.dueTime);
                   return (
                     <button
@@ -284,7 +286,9 @@ export function CommandPalette({
                         <span className="text-[13px] font-medium truncate">{task.title}</span>
                       </span>
                       <span className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] font-medium text-[#7D7C94]">{member.name}</span>
+                        <span className="text-[11px] font-medium text-[#7D7C94]">
+                          {assigneeNames}
+                        </span>
                         <span
                           className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
                             PRIORITY_META[task.priority].pillClass
