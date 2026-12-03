@@ -12,6 +12,7 @@ import {
   ListTodo,
   Users,
   BarChart3,
+  Trash2,
 } from 'lucide-react';
 import {
   createInitialTasks,
@@ -180,10 +181,17 @@ export function App() {
 
       if (taskRes.data && taskRes.data.length > 0) {
         setTasks(taskRes.data.map((r) => dbRowToTask(r as DbTaskRow)));
+        localStorage.setItem('atrium_cloud_seeded_v1', '1');
       } else if (!taskRes.error) {
-        const seed = createInitialTasks();
-        setTasks(seed);
-        await client.from('tasks').upsert(seed.map((t) => taskToDbRow(t, 'web')));
+        const alreadySeeded = localStorage.getItem('atrium_cloud_seeded_v1') === '1';
+        if (alreadySeeded) {
+          setTasks([]);
+        } else {
+          const seed = createInitialTasks();
+          setTasks(seed);
+          localStorage.setItem('atrium_cloud_seeded_v1', '1');
+          await client.from('tasks').upsert(seed.map((t) => taskToDbRow(t, 'web')));
+        }
       }
 
       if (notifRes.data && notifRes.data.length > 0) {
@@ -398,7 +406,11 @@ export function App() {
   const handleUndoToast = useCallback(() => {
     if (!toast?.undoTask) return;
     const restored = toast.undoTask;
-    setTasks((prev) => prev.map((t) => (t.id === restored.id ? restored : t)));
+    setTasks((prev) =>
+      prev.some((t) => t.id === restored.id)
+        ? prev.map((t) => (t.id === restored.id ? restored : t))
+        : [restored, ...prev]
+    );
     if (supabase) {
       void supabase.from('tasks').upsert(taskToDbRow(restored, 'web'));
     }
@@ -463,17 +475,20 @@ export function App() {
 
   const handleDeleteTask = useCallback(
     (taskId: string) => {
+      const target = tasks.find((t) => t.id === taskId);
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      if (selectedTaskId === taskId) setSelectedTaskId(null);
       if (supabase) {
         void supabase.from('tasks').delete().eq('id', taskId);
       }
       showToast({
         id: `toast-del-${Date.now()}`,
         title: 'Задача удалена',
-        subtitle: 'Список и метрики обновлены',
+        subtitle: target ? target.title : 'Список и метрики обновлены',
+        undoTask: target,
       });
     },
-    [showToast]
+    [tasks, selectedTaskId, showToast]
   );
 
   const handleToggleTaskAssignee = useCallback(
@@ -661,6 +676,7 @@ export function App() {
               completingIds={completingIds}
               onSelectTask={(task) => setSelectedTaskId(task.id)}
               onCompleteTask={handleCompleteTask}
+              onDeleteTask={handleDeleteTask}
               onToggleAssignee={handleToggleTaskAssignee}
               onOpenNewTask={(opts) => setNewTaskModal({ open: true, ...opts })}
               onBackToday={() => {
@@ -897,8 +913,8 @@ export function App() {
                                   </div>
                                 </div>
 
-                                {/* Right deadline + action */}
-                                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-[47px] sm:pl-0">
+                                {/* Right deadline + action + quick delete */}
+                                <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5 shrink-0 pl-[47px] sm:pl-0">
                                   <span
                                     className={`text-[11.5px] font-semibold tabular-nums text-right ${
                                       due.isOverdue
@@ -911,33 +927,44 @@ export function App() {
                                     {due.text}
                                   </span>
 
-                                  {isReadyForDone ? (
+                                  <div className="flex items-center gap-1.5">
+                                    {isReadyForDone ? (
+                                      <button
+                                        onClick={() => handleCompleteTask(task)}
+                                        disabled={isCompleting}
+                                        className={`min-w-[82px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                                          isCompleting
+                                            ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
+                                            : 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
+                                        }`}
+                                      >
+                                        {isCompleting ? (
+                                          <>
+                                            <Check size={13} strokeWidth={2.7} />
+                                            Готово
+                                          </>
+                                        ) : (
+                                          'Принять'
+                                        )}
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => setSelectedTaskId(task.id)}
+                                        className="min-w-[82px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD] transition-all cursor-pointer"
+                                      >
+                                        Открыть
+                                      </button>
+                                    )}
+
                                     <button
-                                      onClick={() => handleCompleteTask(task)}
-                                      disabled={isCompleting}
-                                      className={`min-w-[84px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
-                                        isCompleting
-                                          ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
-                                          : 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
-                                      }`}
+                                      onClick={() => handleDeleteTask(task.id)}
+                                      title="Удалить задачу"
+                                      aria-label="Удалить задачу"
+                                      className="w-[30px] h-[31px] rounded-[9px] text-[#A2A1B8] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center transition-colors cursor-pointer"
                                     >
-                                      {isCompleting ? (
-                                        <>
-                                          <Check size={13} strokeWidth={2.7} />
-                                          Готово
-                                        </>
-                                      ) : (
-                                        'Принять'
-                                      )}
+                                      <Trash2 size={14} />
                                     </button>
-                                  ) : (
-                                    <button
-                                      onClick={() => setSelectedTaskId(task.id)}
-                                      className="min-w-[84px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD] transition-all cursor-pointer"
-                                    >
-                                      Открыть
-                                    </button>
-                                  )}
+                                  </div>
                                 </div>
                               </div>
                             </div>

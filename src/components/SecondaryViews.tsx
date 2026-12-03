@@ -9,6 +9,7 @@ import {
   Users,
   BarChart3,
   Settings,
+  Trash2,
 } from 'lucide-react';
 import {
   formatAssigneeNames,
@@ -35,6 +36,7 @@ interface SecondaryViewsProps {
   completingIds: Record<string, boolean>;
   onSelectTask: (task: TaskItem) => void;
   onCompleteTask: (task: TaskItem) => void;
+  onDeleteTask: (taskId: string) => void;
   onToggleAssignee: (taskId: string, memberId: MemberId) => void;
   onOpenNewTask: (opts?: { projectId?: string; assigneeId?: MemberId }) => void;
   onBackToday: () => void;
@@ -51,6 +53,7 @@ export function SecondaryViews({
   completingIds,
   onSelectTask,
   onCompleteTask,
+  onDeleteTask,
   onToggleAssignee,
   onOpenNewTask,
   onBackToday,
@@ -125,7 +128,7 @@ export function SecondaryViews({
           </div>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-[46px] sm:pl-0">
+        <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-2.5 shrink-0 pl-[46px] sm:pl-0">
           <span
             className={`text-[11.5px] font-semibold tabular-nums ${
               due.isOverdue && task.status !== 'done'
@@ -138,33 +141,44 @@ export function SecondaryViews({
             {due.text}
           </span>
 
-          {task.status !== 'done' ? (
+          <div className="flex items-center gap-1.5">
+            {task.status !== 'done' ? (
+              <button
+                onClick={() => onCompleteTask(task)}
+                disabled={isCompleting}
+                className={`min-w-[80px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                  isCompleting
+                    ? 'bg-[#10B981] text-white'
+                    : 'bg-[#6355E8] hover:bg-[#5345D8] text-white'
+                }`}
+              >
+                {isCompleting ? (
+                  <>
+                    <Check size={13} strokeWidth={2.7} />
+                    Готово
+                  </>
+                ) : (
+                  'Готово'
+                )}
+              </button>
+            ) : (
+              <button
+                onClick={() => onSelectTask(task)}
+                className="min-w-[80px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold text-[#5E5D75] bg-white border border-[#E2E2F0] hover:bg-[#F5F5FA] cursor-pointer"
+              >
+                Открыть
+              </button>
+            )}
+
             <button
-              onClick={() => onCompleteTask(task)}
-              disabled={isCompleting}
-              className={`min-w-[82px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
-                isCompleting
-                  ? 'bg-[#10B981] text-white'
-                  : 'bg-[#6355E8] hover:bg-[#5345D8] text-white'
-              }`}
+              onClick={() => onDeleteTask(task.id)}
+              title="Удалить задачу"
+              aria-label="Удалить задачу"
+              className="w-[30px] h-[30px] rounded-[9px] text-[#A2A1B8] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center transition-colors cursor-pointer"
             >
-              {isCompleting ? (
-                <>
-                  <Check size={13} strokeWidth={2.7} />
-                  Готово
-                </>
-              ) : (
-                'Готово'
-              )}
+              <Trash2 size={14} />
             </button>
-          ) : (
-            <button
-              onClick={() => onSelectTask(task)}
-              className="min-w-[82px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold text-[#5E5D75] bg-white border border-[#E2E2F0] hover:bg-[#F5F5FA] cursor-pointer"
-            >
-              Открыть
-            </button>
-          )}
+          </div>
         </div>
       </div>
     );
@@ -391,12 +405,22 @@ export function SecondaryViews({
                               })}
                             </div>
 
-                            <button
-                              onClick={() => onCompleteTask(task)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F0FF] hover:bg-[#6355E8] text-[#5B4CE2] hover:text-white transition-colors cursor-pointer shrink-0"
-                            >
-                              Готово
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => onCompleteTask(task)}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F0FF] hover:bg-[#6355E8] text-[#5B4CE2] hover:text-white transition-colors cursor-pointer"
+                              >
+                                Готово
+                              </button>
+                              <button
+                                onClick={() => onDeleteTask(task.id)}
+                                title="Удалить задачу"
+                                aria-label="Удалить задачу"
+                                className="w-[26px] h-[26px] rounded-lg text-[#A2A1B8] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );
