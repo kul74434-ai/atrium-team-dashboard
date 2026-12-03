@@ -26,8 +26,7 @@ type MemberId = 'olya' | 'alina' | 'vitya';
 type Priority = 'urgent' | 'high' | 'medium' | 'low';
 type Status = 'todo' | 'in_progress' | 'review' | 'done';
 
-const MEMBER_NAMES: Record<'lead' | MemberId, string> = {
-  lead: 'Руководитель',
+const MEMBER_NAMES: Record<MemberId, string> = {
   olya: 'Оля',
   alina: 'Алина',
   vitya: 'Витя',
@@ -313,7 +312,7 @@ function escapeHtml(s: string) {
 }
 
 async function notifyMember(
-  memberId: 'lead' | MemberId,
+  memberId: MemberId,
   text: string,
   replyMarkup?: Record<string, unknown>,
   skipChatId?: number
@@ -327,6 +326,32 @@ async function notifyMember(
   if (data?.chat_id && data.chat_id !== skipChatId) {
     await tgCall('sendMessage', {
       chat_id: data.chat_id,
+      text,
+      parse_mode: 'HTML',
+      reply_markup: replyMarkup,
+    });
+  }
+}
+
+async function notifyTeammates(
+  text: string,
+  replyMarkup?: Record<string, unknown>,
+  skipChatId?: number,
+  excludeMembers: MemberId[] = []
+) {
+  const { data } = await supabase
+    .from('team_telegram_links')
+    .select('member_id, chat_id');
+
+  if (!data) return;
+  const sentChats = new Set<number>();
+  for (const row of data) {
+    const mid = row.member_id as MemberId;
+    if (excludeMembers.includes(mid)) continue;
+    if (!row.chat_id || row.chat_id === skipChatId || sentChats.has(row.chat_id)) continue;
+    sentChats.add(row.chat_id);
+    await tgCall('sendMessage', {
+      chat_id: row.chat_id,
       text,
       parse_mode: 'HTML',
       reply_markup: replyMarkup,
@@ -372,21 +397,24 @@ Deno.serve(async (req) => {
             );
           }
         } else if (type === 'review') {
-          await notifyMember(
-            'lead',
+          await notifyTeammates(
             buildTaskCardText(
               dbLike,
               projectName ?? 'Проект',
               `👀 Задача на проверке · ${formatAssigneesRu(assignees)}`
             ),
-            buildTaskKeyboard(task.id, assignees, false)
+            buildTaskKeyboard(task.id, assignees, false),
+            undefined,
+            assignees
           );
         } else if (type === 'done') {
-          await notifyMember(
-            'lead',
+          await notifyTeammates(
             `✅ <b>Задача выполнена</b>\n${escapeHtml(task.title)}\nИсполнители: ${formatAssigneesRu(
               assignees
-            )}`
+            )}`,
+            undefined,
+            undefined,
+            assignees
           );
         }
       }
@@ -405,7 +433,11 @@ Deno.serve(async (req) => {
       const action = parts[0];
 
       if (action === 'bind') {
-        const role = parts[1] as 'lead' | MemberId;
+        const role = parts[1] as MemberId;
+        if (!MEMBER_NAMES[role]) {
+          await tgCall('answerCallbackQuery', { callback_query_id: cb.id, text: 'Неизвестный участник' });
+          return new Response(JSON.stringify({ ok: true }), { headers: CORS_HEADERS });
+        }
         await supabase.from('team_telegram_links').upsert({
           member_id: role,
           chat_id: chatId,
@@ -422,7 +454,7 @@ Deno.serve(async (req) => {
           text:
             `✅ Отлично! Ваш Telegram привязан как <b>${MEMBER_NAMES[role]}</b>.\n\n` +
             `Теперь просто напишите сюда задачу свободным текстом — и она мгновенно появится на дашборде.\n\n` +
-            `<i>Пример:</i>\n<code>Витя, срочно до завтра 16:00 подключи форму на сайте. Шаги: проверить вебхук, сделать тест</code>`,
+            `<i>Пример:</i>\n<code>Витя и Алина, срочно до завтра 16:00 обновите главную на сайте. Шаги: макет, вёрстка, тест</code>`,
           parse_mode: 'HTML',
           reply_markup: {
             inline_keyboard: [[{ text: '↗ Открыть дашборд', web_app: { url: DASHBOARD_URL } }]],
@@ -518,8 +550,7 @@ Deno.serve(async (req) => {
               chatId
             );
           } else if (action === 'st' && value === 'review') {
-            await notifyMember(
-              'lead',
+            await notifyTeammates(
               buildTaskCardText(
                 updated,
                 proj?.name ?? 'Проект',
@@ -550,17 +581,14 @@ Deno.serve(async (req) => {
           chat_id: chatId,
           text:
             `👋 <b>Atrium — Пульт команды</b>\n\n` +
-            `Выберите, кто вы в команде, чтобы получать личные уведомления по задачам. ` +
-            `А чтобы поставить новую задачу — просто напишите её обычным сообщением!\n\n` +
-            `<i>Пример:</i>\n<code>Витя, срочно до завтра 16:00 почини форму на сайте. Шаги: проверить вебхук, выкатить тест</code>`,
+            `Выберите себя, чтобы получать личные уведомления по задачам. ` +
+            `А чтобы поставить новую задачу — просто напишите её обычным сообщением (можно сразу на 2 человек)!\n\n` +
+            `<i>Пример:</i>\n<code>Оля и Алина, срочно до завтра 16:00 сделайте баннеры для запуска. Шаги: тексты, дизайн, экспорт</code>`,
           parse_mode: 'HTML',
           reply_markup: {
             inline_keyboard: [
               [
-                { text: '👤 Руководитель', callback_data: 'bind:lead' },
                 { text: '👩 Оля', callback_data: 'bind:olya' },
-              ],
-              [
                 { text: '🎨 Алина', callback_data: 'bind:alina' },
                 { text: '💻 Витя', callback_data: 'bind:vitya' },
               ],

@@ -554,7 +554,6 @@ export function SecondaryViews({
               {isCloudEnabled && (
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
                   {[
-                    { id: 'lead', label: 'Руководитель' },
                     { id: 'olya', label: 'Оля' },
                     { id: 'alina', label: 'Алина' },
                     { id: 'vitya', label: 'Витя' },

@@ -208,41 +208,34 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Bottom team pill + leader profile */}
-      <div className="p-3 space-y-2.5 border-t border-white/[0.07]">
+      {/* Bottom team pill */}
+      <div className="p-3 border-t border-white/[0.07]">
         <button
           onClick={() => handleSelectSection('team')}
-          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.11] border border-white/[0.09] transition-all cursor-pointer"
+          className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.11] border border-white/[0.09] transition-all cursor-pointer"
         >
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex -space-x-1.5 shrink-0">
               {TEAM_MEMBERS.map((m, i) => (
                 <div key={m.id} style={{ zIndex: 3 - i }}>
-                  <PortraitAvatar person={m.avatarKey} size={20} className="ring-[#191547]" />
+                  <PortraitAvatar person={m.avatarKey} size={22} className="ring-[#191547]" />
                 </div>
               ))}
             </div>
-            <span className="text-[11.5px] font-medium text-[#E4E1FF] truncate">
-              Оля, Алина, Витя
-            </span>
+            <div className="min-w-0 text-left">
+              <div className="text-[12px] font-semibold text-white leading-tight truncate">
+                Оля, Алина, Витя
+              </div>
+              <div className="text-[10.5px] text-[#9A95C7] leading-tight mt-0.5">
+                Команда · 3 участника
+              </div>
+            </div>
           </div>
           <span className="relative flex h-2 w-2 shrink-0">
             <span className="animate-pulse-dot absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
           </span>
         </button>
-
-        <div className="flex items-center gap-2.5 px-1.5 py-1">
-          <PortraitAvatar person="lead" size={32} className="ring-white/15" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-semibold text-white leading-tight truncate">
-              Руководитель
-            </div>
-            <div className="text-[11px] text-[#928DC0] leading-tight truncate mt-0.5">
-              Тимлид · 3 участника
-            </div>
-          </div>
-        </div>
       </div>
     </aside>
   );
