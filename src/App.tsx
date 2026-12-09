@@ -740,27 +740,22 @@ export function App() {
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Search / Command Palette Trigger (icon on mobile, full pill on md+) */}
+              {/* Search / Command Palette Trigger (icon on mobile, clean pill on md+) */}
               <button
                 onClick={() => {
                   setNotifOpen(false);
                   setCommandOpen(true);
                 }}
                 aria-label="Поиск"
-                className="w-[36px] md:w-[258px] h-[36px] md:px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-center md:justify-between gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
+                className="w-[36px] md:w-[232px] h-[36px] md:px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-center md:justify-start gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
               >
-                <span className="flex items-center gap-2 min-w-0">
-                  <Search
-                    size={15}
-                    className="text-[#5B5A73] md:text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
-                  />
-                  <span className="hidden md:inline text-[12.5px] truncate">
-                    Найти задачу или проект
-                  </span>
+                <Search
+                  size={15}
+                  className="text-[#5B5A73] md:text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
+                />
+                <span className="hidden md:inline text-[12.5px] truncate">
+                  Найти задачу или проект
                 </span>
-                <kbd className="hidden md:inline px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold text-[#8A89A2] bg-[#F5F5FA] border border-[#E7E7F2] shrink-0">
-                  ⌘K
-                </kbd>
               </button>
 
               {/* Primary + Новая задача button (shown on sm+; on mobile there is a central + FAB in bottom nav) */}
