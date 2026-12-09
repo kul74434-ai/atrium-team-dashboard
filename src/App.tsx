@@ -13,6 +13,7 @@ import {
   Users,
   BarChart3,
   Trash2,
+  Play,
 } from 'lucide-react';
 import {
   createInitialTasks,
@@ -116,6 +117,11 @@ export function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [linkedTelegramMembers, setLinkedTelegramMembers] = useState<string[]>([]);
+
+  // Inline Quick-Add state (2-second capture right inside Today card)
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickAssignees, setQuickAssignees] = useState<MemberId[]>(['olya']);
+  const [quickDueOffset, setQuickDueOffset] = useState<0 | 1>(0);
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -320,13 +326,30 @@ export function App() {
     [activeTasksSorted, todayStr]
   );
 
-  const dueTodaySchedule = useMemo(() => {
-    return activeTasksSorted
-      .filter((t) => t.dueDate <= todayStr)
-      .slice(0, 3);
-  }, [activeTasksSorted, todayStr]);
+  // Merge real Supabase notifications with live overdue task alerts (no fake demo notifications!)
+  const mergedNotifications = useMemo<TeamNotification[]>(() => {
+    const overdueAlerts: TeamNotification[] = activeTasksSorted
+      .filter((t) => t.dueDate < todayStr)
+      .slice(0, 3)
+      .map((t) => ({
+        id: `auto-overdue-${t.id}`,
+        title: `Просрочен срок · ${formatAssigneeNames(getTaskAssignees(t))}`,
+        subtitle: t.title,
+        timeAgo: 'просрочено',
+        category: 'urgent',
+        urgentTag: true,
+        unread: true,
+        avatarKey: 'alert',
+        linkedTaskId: t.id,
+      }));
+    const existingIds = new Set(notifications.map((n) => n.linkedTaskId));
+    return [
+      ...overdueAlerts.filter((a) => !existingIds.has(a.linkedTaskId)),
+      ...notifications,
+    ];
+  }, [activeTasksSorted, todayStr, notifications]);
 
-  const unreadNotifCount = notifications.filter((n) => n.unread).length;
+  const unreadNotifCount = mergedNotifications.filter((n) => n.unread).length;
 
   // Complete task with Atrium emerald morph + smooth collapse + dark undo toast
   const handleCompleteTask = useCallback(
@@ -559,20 +582,106 @@ export function App() {
     [showToast]
   );
 
-  const handleResetDemoData = useCallback(() => {
-    localStorage.removeItem(STORAGE_TASKS_KEY);
-    localStorage.removeItem(STORAGE_PROJECTS_KEY);
-    setTasks(createInitialTasks());
-    setProjects(INITIAL_PROJECTS);
-    setNotifications(INITIAL_NOTIFICATIONS);
-    setActiveProjectId(null);
-    setActiveSection('today');
+  const handleUpdateProject = useCallback(
+    (updated: ProjectItem) => {
+      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      if (supabase) {
+        supabase
+          .from('projects')
+          .update({
+            name: updated.name,
+            description: updated.description,
+            color: updated.color,
+          })
+          .eq('id', updated.id)
+          .then(({ error }) => {
+            if (error) console.error('Supabase project update error:', error);
+          });
+      }
+      showToast({
+        id: `toast-proj-up-${Date.now()}`,
+        title: `Проект обновлён`,
+        subtitle: updated.name,
+      });
+    },
+    [showToast]
+  );
+
+  const handleDeleteProject = useCallback(
+    (projectId: string) => {
+      const target = projects.find((p) => p.id === projectId);
+      setProjects((prev) => prev.filter((p) => p.id !== projectId));
+      setTasks((prev) => prev.filter((t) => t.projectId !== projectId));
+      setActiveProjectId(null);
+      setActiveSection('today');
+      if (supabase) {
+        supabase
+          .from('projects')
+          .delete()
+          .eq('id', projectId)
+          .then(({ error }) => {
+            if (error) console.error('Supabase project delete error:', error);
+          });
+      }
+      showToast({
+        id: `toast-proj-del-${Date.now()}`,
+        title: `Проект удалён`,
+        subtitle: target?.name ?? '',
+      });
+    },
+    [projects, showToast]
+  );
+
+  const handleClearDoneTasks = useCallback(() => {
+    const doneIds = tasks.filter((t) => t.status === 'done').map((t) => t.id);
+    if (doneIds.length === 0) return;
+    setTasks((prev) => prev.filter((t) => t.status !== 'done'));
+    if (supabase) {
+      supabase
+        .from('tasks')
+        .delete()
+        .in('id', doneIds)
+        .then(({ error }) => {
+          if (error) console.error('Supabase clear done error:', error);
+        });
+    }
     showToast({
-      id: `toast-reset-${Date.now()}`,
-      title: 'Демо-данные восстановлены',
-      subtitle: 'Исходные проекты и задачи Оли, Алины и Вити загружены',
+      id: `toast-clear-done-${Date.now()}`,
+      title: `Очищено выполненных: ${doneIds.length}`,
+      subtitle: 'Активные задачи сохранены',
     });
-  }, [showToast]);
+  }, [tasks, showToast]);
+
+  const handleQuickAddSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = quickTitle.trim();
+      if (!trimmed) return;
+      const defaultProj = projects[0]?.id ?? 'proj-web';
+      const assignees =
+        heroFilterMember !== 'all'
+          ? [heroFilterMember]
+          : quickAssignees.length > 0
+          ? quickAssignees
+          : (['olya'] as MemberId[]);
+
+      handleCreateTask({
+        id: `task-${Date.now()}`,
+        title: trimmed,
+        description: '',
+        projectId: defaultProj,
+        assigneeId: assignees[0],
+        assigneeIds: assignees,
+        priority: 'medium',
+        status: 'todo',
+        dueDate: getLocalDateStr(quickDueOffset),
+        createdAt: new Date().toISOString(),
+        subtasks: [],
+      });
+      setQuickTitle('');
+    },
+    [quickTitle, projects, heroFilterMember, quickAssignees, quickDueOffset, handleCreateTask]
+  );
 
   const handleClickNotification = useCallback((n: TeamNotification) => {
     setNotifications((prev) =>
@@ -689,7 +798,7 @@ export function App() {
 
                 <NotificationsPopover
                   open={notifOpen}
-                  notifications={notifications}
+                  notifications={mergedNotifications}
                   onClose={() => setNotifOpen(false)}
                   onMarkAllRead={() =>
                     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
@@ -710,14 +819,17 @@ export function App() {
               completingIds={completingIds}
               onSelectTask={(task) => setSelectedTaskId(task.id)}
               onCompleteTask={handleCompleteTask}
+              onUpdateTask={handleUpdateTask}
               onDeleteTask={handleDeleteTask}
               onToggleAssignee={handleToggleTaskAssignee}
+              onUpdateProject={handleUpdateProject}
+              onDeleteProject={handleDeleteProject}
+              onClearDoneTasks={handleClearDoneTasks}
               onOpenNewTask={(opts) => setNewTaskModal({ open: true, ...opts })}
               onBackToday={() => {
                 setActiveSection('today');
                 setActiveProjectId(null);
               }}
-              onResetDemoData={handleResetDemoData}
               isCloudEnabled={isCloudEnabled}
               linkedTelegramMembers={linkedTelegramMembers}
             />
@@ -870,6 +982,62 @@ export function App() {
                       </div>
                     </div>
 
+                    {/* Inline 2-second Quick-Add Bar */}
+                    <form
+                      onSubmit={handleQuickAddSubmit}
+                      className="mb-3 flex flex-wrap sm:flex-nowrap items-center gap-2 p-1.5 rounded-xl bg-[#F8F8FD] border border-[#EAEAF5] focus-within:border-[#6355E8]/50 focus-within:bg-white transition-all"
+                    >
+                      <input
+                        type="text"
+                        value={quickTitle}
+                        onChange={(e) => setQuickTitle(e.target.value)}
+                        placeholder="+ Быстро добавить задачу и нажать Enter..."
+                        className="flex-1 min-w-[160px] bg-transparent px-2 py-1 text-[12.5px] text-[#17162E] placeholder:text-[#9695AD] focus:outline-none"
+                      />
+                      <div className="flex items-center gap-1 shrink-0">
+                        {heroFilterMember === 'all' &&
+                          TEAM_MEMBERS.map((m) => {
+                            const active = quickAssignees.includes(m.id);
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() =>
+                                  setQuickAssignees((prev) =>
+                                    prev.includes(m.id)
+                                      ? prev.length > 1
+                                        ? prev.filter((id) => id !== m.id)
+                                        : prev
+                                      : [...prev, m.id]
+                                  )
+                                }
+                                className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[#6355E8] text-white'
+                                    : 'bg-white text-[#7D7C94] border border-[#E6E6F2] hover:text-[#17162E]'
+                                }`}
+                              >
+                                {m.name}
+                              </button>
+                            );
+                          })}
+                        <button
+                          type="button"
+                          onClick={() => setQuickDueOffset((p) => (p === 0 ? 1 : 0))}
+                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-white border border-[#E6E6F2] text-[#5B5A73] hover:border-[#CFCBF2] cursor-pointer"
+                        >
+                          {quickDueOffset === 0 ? 'Сегодня' : 'Завтра'}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={!quickTitle.trim()}
+                          className="h-[26px] px-2.5 rounded-lg bg-[#6355E8] hover:bg-[#5345D8] disabled:opacity-35 text-white text-[11px] font-semibold cursor-pointer transition-all"
+                        >
+                          Добавить
+                        </button>
+                      </div>
+                    </form>
+
                     {visibleTodayTasks.length === 0 ? (
                       <div className="py-9 text-center">
                         <div className="w-11 h-11 rounded-full bg-[#ECFDF5] text-[#10B981] flex items-center justify-center mx-auto">
@@ -962,33 +1130,38 @@ export function App() {
                                   </span>
 
                                   <div className="flex items-center gap-1.5">
-                                    {isReadyForDone ? (
+                                    {task.status === 'todo' ? (
                                       <button
-                                        onClick={() => handleCompleteTask(task)}
-                                        disabled={isCompleting}
-                                        className={`min-w-[82px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
-                                          isCompleting
-                                            ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
-                                            : 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
-                                        }`}
+                                        onClick={() =>
+                                          handleUpdateTask({ ...task, status: 'in_progress' })
+                                        }
+                                        className="h-[31px] px-2.5 rounded-[9px] text-[11.5px] font-semibold text-[#5345D8] bg-[#F3F0FF] hover:bg-[#E7E2FF] flex items-center gap-1 transition-all cursor-pointer"
                                       >
-                                        {isCompleting ? (
-                                          <>
-                                            <Check size={13} strokeWidth={2.7} />
-                                            Готово
-                                          </>
-                                        ) : (
-                                          'Принять'
-                                        )}
+                                        <Play size={11} className="fill-current" />
+                                        В работу
                                       </button>
-                                    ) : (
-                                      <button
-                                        onClick={() => setSelectedTaskId(task.id)}
-                                        className="min-w-[82px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD] transition-all cursor-pointer"
-                                      >
-                                        Открыть
-                                      </button>
-                                    )}
+                                    ) : null}
+
+                                    <button
+                                      onClick={() => handleCompleteTask(task)}
+                                      disabled={isCompleting}
+                                      className={`min-w-[76px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                                        isCompleting
+                                          ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
+                                          : isReadyForDone || task.status === 'in_progress'
+                                          ? 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
+                                          : 'text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD]'
+                                      }`}
+                                    >
+                                      {isCompleting ? (
+                                        <>
+                                          <Check size={13} strokeWidth={2.7} />
+                                          Готово
+                                        </>
+                                      ) : (
+                                        'Готово'
+                                      )}
+                                    </button>
 
                                     <button
                                       onClick={() => handleDeleteTask(task.id)}
@@ -1021,60 +1194,76 @@ export function App() {
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN: Дедлайны сегодня + Пульс команды (вкл. Время до выполнения задач) */}
+                {/* RIGHT COLUMN: Проекты · прогресс + Пульс команды */}
                 <div
                   className="space-y-3.5 animate-fade-slide-up"
                   style={{ animationDelay: '115ms' }}
                 >
-                  {/* Дедлайны сегодня Card */}
+                  {/* Проекты · прогресс Card (replaces duplicate Today deadlines) */}
                   <section className="card-surface rounded-2xl px-5 py-4">
                     <div className="flex items-center justify-between mb-3">
                       <h3 className="text-[14.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
-                        Дедлайны сегодня
+                        Проекты · прогресс
                       </h3>
-                      <span className="text-[11.5px] font-medium text-[#8C8BA3]">
-                        {todayHeader.shortDate}
-                      </span>
+                      <button
+                        onClick={() => setNewProjectOpen(true)}
+                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6355E8] hover:text-[#4F42D6] cursor-pointer"
+                      >
+                        <Plus size={12} strokeWidth={2.6} />
+                        Проект
+                      </button>
                     </div>
 
-                    {dueTodaySchedule.length === 0 ? (
-                      <div className="py-4 text-center text-[12.5px] text-[#83829A]">
-                        На сегодня горящих сроков нет
-                      </div>
-                    ) : (
-                      <div className="space-y-2.5">
-                        {dueTodaySchedule.map((task) => {
-                          const assignees = getTaskAssignees(task);
-                          const proj = projects.find((p) => p.id === task.projectId);
-                          const due = formatDueLabel(task.dueDate, task.dueTime);
-                          return (
-                            <button
-                              key={task.id}
-                              onClick={() => setSelectedTaskId(task.id)}
-                              className="w-full text-left flex items-center gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-[#FAF9FE] transition-colors cursor-pointer group"
-                            >
-                              <span
-                                className={`text-[11px] font-semibold shrink-0 tabular-nums w-[48px] ${
-                                  due.isOverdue ? 'text-[#E11D48]' : 'text-[#7A7992]'
-                                }`}
-                              >
-                                {due.isOverdue ? 'Срок!' : task.dueTime ?? 'Сег.'}
-                              </span>
-                              <AssigneeAvatarGroup memberIds={assignees} size={30} />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-[12.5px] font-semibold text-[#17162E] group-hover:text-[#5B4CE2] transition-colors truncate leading-snug">
-                                  {task.title}
-                                </div>
-                                <div className="text-[11px] text-[#83829A] truncate mt-0.5">
-                                  {formatAssigneeNames(assignees)} · {proj?.name} ·{' '}
-                                  {STATUS_META[task.status].label}
-                                </div>
+                    <div className="space-y-3">
+                      {projects.map((proj) => {
+                        const pTasks = tasks.filter((t) => t.projectId === proj.id);
+                        const pDone = pTasks.filter((t) => t.status === 'done').length;
+                        const pActive = pTasks.length - pDone;
+                        const pPct =
+                          pTasks.length > 0 ? Math.round((pDone / pTasks.length) * 100) : 0;
+
+                        return (
+                          <button
+                            key={proj.id}
+                            onClick={() => {
+                              setActiveProjectId(proj.id);
+                              setActiveSection('projects');
+                            }}
+                            className="w-full text-left p-2 -mx-2 rounded-xl hover:bg-[#FAF9FE] transition-colors cursor-pointer group"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: proj.color }}
+                                />
+                                <span className="text-[13px] font-semibold text-[#17162E] group-hover:text-[#5B4CE2] truncate transition-colors">
+                                  {proj.name}
+                                </span>
                               </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
+                              <span className="text-[11px] font-semibold text-[#7C7B93] shrink-0 tabular-nums">
+                                {pActive > 0 ? `${pActive} в работе` : 'Все закрыты'}
+                              </span>
+                            </div>
+
+                            <div className="mt-1.5 flex items-center gap-2">
+                              <div className="flex-1 h-1.5 rounded-full bg-[#EFEFF8] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-500"
+                                  style={{
+                                    width: `${pPct}%`,
+                                    backgroundColor: proj.color,
+                                  }}
+                                />
+                              </div>
+                              <span className="text-[10.5px] font-semibold text-[#8A89A2] tabular-nums w-[30px] text-right">
+                                {pPct}%
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </section>
 
                   {/* Пульс команды (Прогресс + Время до выполнения задач) */}

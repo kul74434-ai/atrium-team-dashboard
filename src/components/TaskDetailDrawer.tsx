@@ -9,8 +9,10 @@ import {
   FolderKanban,
   ListChecks,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import {
+  extractUrls,
   formatDueLabel,
   getTaskAssignees,
   MemberId,
@@ -98,8 +100,9 @@ export function TaskDetailDrawer({
     });
   };
 
-  const statuses: TaskStatus[] = ['todo', 'in_progress', 'review', 'done'];
+  const statuses: TaskStatus[] = ['todo', 'in_progress', 'done'];
   const priorities: TaskPriority[] = ['urgent', 'high', 'medium', 'low'];
+  const links = extractUrls(task.description);
 
   return (
     <div
@@ -151,12 +154,36 @@ export function TaskDetailDrawer({
               className="w-full text-[17px] font-semibold text-[#17162E] leading-snug bg-transparent border border-transparent hover:border-[#EAEAF4] focus:border-[#6355E8] focus:bg-[#FDFCFF] rounded-lg px-2 py-1 -mx-2 focus:outline-none transition-colors"
             />
             <textarea
-              rows={2}
+              rows={3}
               value={task.description}
               onChange={(e) => onUpdateTask({ ...task, description: e.target.value })}
-              placeholder="Добавить описание задачи..."
+              placeholder="Описание или ссылки на Figma / Google Docs / Telegram..."
               className="w-full text-[12.5px] leading-relaxed text-[#575672] bg-transparent border border-transparent hover:border-[#EAEAF4] focus:border-[#6355E8] focus:bg-[#FDFCFF] rounded-lg px-2 py-1.5 -mx-2 focus:outline-none resize-none transition-colors"
             />
+            {links.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                {links.map((url) => {
+                  let host = url;
+                  try {
+                    host = new URL(url).hostname.replace(/^www\./, '');
+                  } catch {
+                    // keep raw
+                  }
+                  return (
+                    <a
+                      key={url}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F3F0FF] hover:bg-[#E7E2FF] text-[#5345D8] text-[11.5px] font-semibold transition-colors"
+                    >
+                      <ExternalLink size={11} />
+                      <span>{host}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Multi-Assignees (Оля / Алина / Витя) */}
@@ -207,12 +234,12 @@ export function TaskDetailDrawer({
             </div>
           </div>
 
-          {/* Status row */}
+          {/* Status row (3 lean stages) */}
           <div>
             <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8C8BA3] mb-2">
               Статус
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-3 gap-2">
               {statuses.map((st) => (
                 <button
                   key={st}

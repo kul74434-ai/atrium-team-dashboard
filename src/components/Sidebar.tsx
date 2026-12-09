@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import {
   Sun,
   ListTodo,
-  CheckCircle2,
   Users,
   BarChart3,
   Settings,
@@ -41,7 +40,6 @@ export function Sidebar({
   onOpenNewProject,
 }: SidebarProps) {
   const activeTasksCount = tasks.filter((t) => t.status !== 'done').length;
-  const reviewCount = tasks.filter((t) => t.status === 'review').length;
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -59,8 +57,7 @@ export function Sidebar({
     badge?: number;
   }[] = [
     { id: 'today', label: 'Сегодня', Icon: Sun },
-    { id: 'tasks', label: 'Все задачи', Icon: ListTodo, badge: activeTasksCount },
-    { id: 'review', label: 'На проверке', Icon: CheckCircle2, badge: reviewCount },
+    { id: 'tasks', label: 'Задачи', Icon: ListTodo, badge: activeTasksCount },
     { id: 'team', label: 'Команда', Icon: Users },
     { id: 'analytics', label: 'Аналитика', Icon: BarChart3 },
   ];

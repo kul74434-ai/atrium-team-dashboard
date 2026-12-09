@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
-  BASE_HISTORY_6D,
-  COMPLETION_TIME_SERIES,
-  DailyCompletionPoint,
+  computeTaskDurationHours,
+  formatDurationRu,
   getLocalDateStr,
+  isTaskCompletedOnTime,
   TaskItem,
 } from '../data/teamData';
 
-export function useCountUp(target: number, duration = 620) {
+export function useCountUp(target: number, duration = 520) {
   const [val, setVal] = useState(target);
   useEffect(() => {
     let raf = 0;
@@ -25,7 +25,10 @@ export function useCountUp(target: number, duration = 620) {
   return val;
 }
 
-/* 1. Выполнение задач · 7 дней (dynamically updates when tasks are completed today!) */
+const WEEKDAYS_RU = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+const SHORT_MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+
+/* 1. Выполнено задач · 7 дней — 100% РЕАЛЬНЫЕ ДАННЫЕ из Supabase */
 export function WeeklyTasksChart({
   tasks,
   onOpenAnalytics,
@@ -33,37 +36,33 @@ export function WeeklyTasksChart({
   tasks: TaskItem[];
   onOpenAnalytics: () => void;
 }) {
-  const todayStr = getLocalDateStr(0);
-  const doneToday = tasks.filter(
-    (t) =>
-      t.status === 'done' &&
-      (t.completedAt?.slice(0, 10) === todayStr || t.dueDate === todayStr)
-  );
-  const todayCompletedCount = Math.max(doneToday.length, 1) + 3; // baseline morning completions + live
-  const todayOnTimeCount = Math.min(
-    todayCompletedCount,
-    doneToday.filter((t) => t.dueDate >= todayStr).length + 3
-  );
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const offset = i - 6; // -6 .. 0
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    const dateStr = getLocalDateStr(offset);
+    const completedOnDay = tasks.filter(
+      (t) => t.status === 'done' && (t.completedAt ?? t.createdAt).slice(0, 10) === dateStr
+    );
+    const onTimeOnDay = completedOnDay.filter(isTaskCompletedOnTime).length;
+    return {
+      dateStr,
+      day: offset === 0 ? 'Сег.' : WEEKDAYS_RU[d.getDay()],
+      dateLabel: offset === 0 ? 'Сегодня' : `${d.getDate()} ${SHORT_MONTHS_RU[d.getMonth()]}`,
+      completed: completedOnDay.length,
+      onTime: onTimeOnDay,
+      isToday: offset === 0,
+    };
+  });
 
-  const series: DailyCompletionPoint[] = [
-    ...BASE_HISTORY_6D,
-    {
-      day: 'Сег.',
-      dateLabel: 'Сегодня',
-      completed: todayCompletedCount,
-      onTime: todayOnTimeCount,
-      isToday: true,
-    },
-  ];
+  const totalCompleted = days.reduce((acc, p) => acc + p.completed, 0);
+  const totalOnTime = days.reduce((acc, p) => acc + p.onTime, 0);
+  const onTimePct = totalCompleted > 0 ? Math.round((totalOnTime / totalCompleted) * 100) : 0;
+  const animatedTotal = useCountUp(totalCompleted, 550);
 
-  const totalCompleted = series.reduce((acc, p) => acc + p.completed, 0);
-  const totalOnTime = series.reduce((acc, p) => acc + p.onTime, 0);
-  const onTimePct = Math.round((totalOnTime / Math.max(1, totalCompleted)) * 100);
-  const animatedTotal = useCountUp(totalCompleted, 680);
-
-  const maxVal = Math.max(10, ...series.map((s) => s.completed + 1));
+  const maxVal = Math.max(4, ...days.map((s) => s.completed + 1));
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const activePoint = hoveredIdx !== null ? series[hoveredIdx] : series[series.length - 1];
+  const activePoint = hoveredIdx !== null ? days[hoveredIdx] : days[days.length - 1];
 
   return (
     <div className="card-surface rounded-2xl px-5 py-4 flex flex-col justify-between h-full">
@@ -88,14 +87,15 @@ export function WeeklyTasksChart({
             <span className="text-[13px] font-medium text-[#7D7C94]">задач</span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669]">
-              +18% к прошлой нед.
-            </span>
+          {totalCompleted > 0 ? (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3F0FF] text-[#6355E8]">
               {onTimePct}% вовремя
             </span>
-          </div>
+          ) : (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F4F4FA] text-[#83829A]">
+              Нет закрытых за 7 дн.
+            </span>
+          )}
         </div>
       </div>
 
@@ -104,7 +104,8 @@ export function WeeklyTasksChart({
         <div className="flex items-center justify-end gap-1.5 text-[11px] font-medium text-[#6B6A82] mb-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-[#6355E8] shrink-0" />
           <span className="truncate">
-            {activePoint.dateLabel} · {activePoint.completed} выполнено, {activePoint.onTime} в срок
+            {activePoint.dateLabel} · {activePoint.completed} выполнено
+            {activePoint.completed > 0 ? `, ${activePoint.onTime} в срок` : ''}
           </span>
         </div>
 
@@ -115,44 +116,53 @@ export function WeeklyTasksChart({
           />
 
           <div className="grid grid-cols-7 gap-2 sm:gap-3 items-end h-[80px] pt-1.5 relative z-10">
-          {series.map((item, idx) => {
-            const pct = Math.max(18, Math.round((item.completed / maxVal) * 100));
-            const isHovered = hoveredIdx === idx;
-            const isToday = Boolean(item.isToday);
-            const barFill = isToday
-              ? 'linear-gradient(180deg, #6E60F5 0%, #5748DF 100%)'
-              : isHovered
-              ? 'linear-gradient(180deg, #8F84F7 0%, #7567EE 100%)'
-              : 'linear-gradient(180deg, #C7C1FC 0%, #B4ACFA 100%)';
+            {days.map((item, idx) => {
+              const pct =
+                item.completed === 0
+                  ? 8
+                  : Math.max(20, Math.round((item.completed / maxVal) * 100));
+              const isHovered = hoveredIdx === idx;
+              const isToday = item.isToday;
+              const barFill =
+                item.completed === 0
+                  ? '#E8E8F4'
+                  : isToday
+                  ? 'linear-gradient(180deg, #6E60F5 0%, #5748DF 100%)'
+                  : isHovered
+                  ? 'linear-gradient(180deg, #8F84F7 0%, #7567EE 100%)'
+                  : 'linear-gradient(180deg, #C7C1FC 0%, #B4ACFA 100%)';
 
-            return (
-              <div
-                key={item.day + idx}
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-                className="flex flex-col items-center h-full justify-end group cursor-pointer"
-              >
-                <div className="w-full max-w-[26px] h-[64px] bg-[#F3F3F9] rounded-[8px] flex items-end overflow-hidden p-[1px]">
-                  <div
-                    className="w-full rounded-[7px] animate-bar-grow transition-all duration-300"
-                    style={{
-                      height: `${pct}%`,
-                      background: barFill,
-                      animationDelay: `${140 + idx * 50}ms`,
-                      boxShadow: isToday ? '0 3px 10px rgba(99, 85, 232, 0.34)' : undefined,
-                    }}
-                  />
-                </div>
-                <span
-                  className={`mt-1.5 text-[10px] font-medium transition-colors ${
-                    isToday || isHovered ? 'text-[#5A4CE0] font-semibold' : 'text-[#9B9AB0]'
-                  }`}
+              return (
+                <div
+                  key={item.dateStr}
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                  onMouseLeave={() => setHoveredIdx(null)}
+                  className="flex flex-col items-center h-full justify-end group cursor-pointer"
                 >
-                  {item.day}
-                </span>
-              </div>
-            );
-          })}
+                  <div className="w-full max-w-[26px] h-[64px] bg-[#F3F3F9] rounded-[8px] flex items-end overflow-hidden p-[1px]">
+                    <div
+                      className="w-full rounded-[7px] animate-bar-grow transition-all duration-300"
+                      style={{
+                        height: `${pct}%`,
+                        background: barFill,
+                        animationDelay: `${100 + idx * 40}ms`,
+                        boxShadow:
+                          isToday && item.completed > 0
+                            ? '0 3px 10px rgba(99, 85, 232, 0.34)'
+                            : undefined,
+                      }}
+                    />
+                  </div>
+                  <span
+                    className={`mt-1.5 text-[10px] font-medium transition-colors ${
+                      isToday || isHovered ? 'text-[#5A4CE0] font-semibold' : 'text-[#9B9AB0]'
+                    }`}
+                  >
+                    {item.day}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -191,7 +201,8 @@ function MultiDonut({
     return () => cancelAnimationFrame(id);
   }, []);
 
-  const total = Math.max(1, segments.reduce((a, b) => a + b.value, 0));
+  const rawTotal = segments.reduce((a, b) => a + b.value, 0);
+  const total = Math.max(1, rawTotal);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const nonZeroCount = segments.filter((s) => s.value > 0).length;
@@ -210,37 +221,38 @@ function MultiDonut({
           stroke="#F1F1F8"
           strokeWidth={strokeWidth}
         />
-        {segments
-          .filter((s) => s.value > 0)
-          .map((seg) => {
-            const frac = seg.value / total;
-            const rawLen = frac * circumference;
-            const segLen = Math.max(4, rawLen - gap);
-            const dashOffset = -cumulative;
-            cumulative += rawLen;
+        {rawTotal > 0 &&
+          segments
+            .filter((s) => s.value > 0)
+            .map((seg) => {
+              const frac = seg.value / total;
+              const rawLen = frac * circumference;
+              const segLen = Math.max(4, rawLen - gap);
+              const dashOffset = -cumulative;
+              cumulative += rawLen;
 
-            const isDimmed = hoveredKey !== null && hoveredKey !== seg.key;
-            const isHighlighted = hoveredKey === seg.key;
+              const isDimmed = hoveredKey !== null && hoveredKey !== seg.key;
+              const isHighlighted = hoveredKey === seg.key;
 
-            return (
-              <circle
-                key={seg.key}
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="none"
-                stroke={seg.color}
-                strokeWidth={isHighlighted ? strokeWidth + 1.5 : strokeWidth}
-                strokeLinecap="round"
-                strokeDasharray={`${mounted ? segLen : 0} ${circumference}`}
-                strokeDashoffset={dashOffset}
-                opacity={isDimmed ? 0.35 : 1}
-                className="transition-all duration-700 ease-out cursor-pointer"
-                onMouseEnter={() => onHover(seg.key)}
-                onMouseLeave={() => onHover(null)}
-              />
-            );
-          })}
+              return (
+                <circle
+                  key={seg.key}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={isHighlighted ? strokeWidth + 1.5 : strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={`${mounted ? segLen : 0} ${circumference}`}
+                  strokeDashoffset={dashOffset}
+                  opacity={isDimmed ? 0.35 : 1}
+                  className="transition-all duration-700 ease-out cursor-pointer"
+                  onMouseEnter={() => onHover(seg.key)}
+                  onMouseLeave={() => onHover(null)}
+                />
+              );
+            })}
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
@@ -253,30 +265,24 @@ function MultiDonut({
   );
 }
 
-/* 2. Выполнение в срок (Live On-Time SLA Donut) */
+/* 2. Выполнение в срок — 100% РЕАЛЬНЫЕ ДАННЫЕ */
 export function OnTimeSlaCard({ tasks }: { tasks: TaskItem[] }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const todayStr = getLocalDateStr(0);
 
-  // Live calculation combined with recent month baseline so chart feels rich and responds immediately
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const onTimeDone = tasks.filter((t) => t.status === 'done' && isTaskCompletedOnTime(t)).length;
+  const lateDone = tasks.filter((t) => t.status === 'done' && !isTaskCompletedOnTime(t)).length;
   const overdueActive = tasks.filter((t) => t.status !== 'done' && t.dueDate < todayStr).length;
-  const atRiskActive = tasks.filter(
-    (t) =>
-      t.status !== 'done' &&
-      t.dueDate === todayStr &&
-      (t.priority === 'urgent' || t.priority === 'high')
-  ).length;
+  const dueTodayActive = tasks.filter((t) => t.status !== 'done' && t.dueDate === todayStr).length;
 
-  const onTimeTotal = 26 + doneCount;
-  const atRiskTotal = atRiskActive;
-  const lateTotal = 2 + overdueActive;
-  const pct = Math.round((onTimeTotal / Math.max(1, onTimeTotal + atRiskTotal + lateTotal)) * 100);
-  const animatedPct = useCountUp(pct, 700);
+  const lateTotal = lateDone + overdueActive;
+  const denom = onTimeDone + dueTodayActive + lateTotal;
+  const pct = denom > 0 ? Math.round((onTimeDone / denom) * 100) : 100;
+  const animatedPct = useCountUp(pct, 600);
 
   const segments: DonutSegment[] = [
-    { key: 'ontime', label: 'Вовремя', value: onTimeTotal, color: '#6355E8' },
-    { key: 'risk', label: 'Риск срыва', value: atRiskTotal, color: '#F59E0B' },
+    { key: 'ontime', label: 'В срок', value: onTimeDone, color: '#6355E8' },
+    { key: 'risk', label: 'Горят сегодня', value: dueTodayActive, color: '#F59E0B' },
     { key: 'late', label: 'Просрочено', value: lateTotal, color: '#EF4444' },
   ];
 
@@ -285,14 +291,14 @@ export function OnTimeSlaCard({ tasks }: { tasks: TaskItem[] }) {
       <div className="flex items-center justify-between">
         <span className="text-[12.5px] font-medium text-[#6F6E85]">Выполнение в срок</span>
         <span className="text-[11px] font-medium text-[#7C7B93] bg-[#F4F4FA] px-2.5 py-0.5 rounded-full">
-          30 дней
+          Реально
         </span>
       </div>
 
       <div className="mt-3 flex items-center gap-4">
         <MultiDonut
           segments={segments}
-          centerValue={`${animatedPct}%`}
+          centerValue={denom > 0 ? `${animatedPct}%` : '—'}
           centerLabel="в срок"
           size={100}
           strokeWidth={10}
@@ -326,62 +332,60 @@ export function OnTimeSlaCard({ tasks }: { tasks: TaskItem[] }) {
   );
 }
 
-/* 3. Пульс команды (Прогресс задач + Время до выполнения задач sparkline) */
+/* 3. Пульс команды (Прогресс задач + РЕАЛЬНОЕ Время до выполнения задач) */
 export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
   const [hoveredStatus, setHoveredStatus] = useState<string | null>(null);
   const [hoveredPtIdx, setHoveredPtIdx] = useState<number | null>(null);
 
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const doneTasks = tasks.filter((t) => t.status === 'done');
   const inProgressCount = tasks.filter(
     (t) => t.status === 'in_progress' || t.status === 'review'
   ).length;
   const todoCount = tasks.filter((t) => t.status === 'todo').length;
 
-  // Subtasks overall progress or task completion percentage
-  const allSubtasks = tasks.flatMap((t) => t.subtasks);
-  const doneSubtasks = allSubtasks.filter((s) => s.done).length;
   const progressPct =
-    allSubtasks.length > 0
-      ? Math.round((doneSubtasks / allSubtasks.length) * 100)
-      : Math.round((doneCount / Math.max(1, tasks.length)) * 100);
-
-  const animatedProgress = useCountUp(progressPct, 700);
+    tasks.length > 0 ? Math.round((doneTasks.length / tasks.length) * 100) : 0;
+  const animatedProgress = useCountUp(progressPct, 600);
 
   const statusSegments: DonutSegment[] = [
-    { key: 'done', label: 'Готово', value: doneCount, color: '#6355E8' },
+    { key: 'done', label: 'Готово', value: doneTasks.length, color: '#6355E8' },
     { key: 'work', label: 'В работе', value: inProgressCount, color: '#F59E0B' },
     { key: 'todo', label: 'К выполнению', value: todoCount, color: '#D7D7E6' },
   ];
 
-  // Live average completion time from completed tasks
-  const durations = tasks
-    .filter((t) => t.status === 'done' && typeof t.durationHours === 'number')
-    .map((t) => t.durationHours as number);
+  // Real completed task durations ordered chronologically
+  const completedWithDur = doneTasks
+    .map((t) => ({
+      title: t.title,
+      date: (t.completedAt ?? t.createdAt).slice(5, 10).split('-').reverse().join('.'),
+      hours: computeTaskDurationHours(t),
+      ts: new Date(t.completedAt ?? t.createdAt).getTime(),
+    }))
+    .filter((x): x is { title: string; date: string; hours: number; ts: number } => x.hours !== null)
+    .sort((a, b) => a.ts - b.ts)
+    .slice(-10);
+
   const avgHours =
-    durations.length > 0
-      ? durations.reduce((a, b) => a + b, 0) / durations.length
-      : 3.5;
-  const wholeH = Math.floor(avgHours);
-  const mins = Math.round((avgHours - wholeH) * 60);
-  const liveTodayLabel = `${wholeH}ч ${String(mins).padStart(2, '0')}м`;
+    completedWithDur.length > 0
+      ? completedWithDur.reduce((sum, x) => sum + x.hours, 0) / completedWithDur.length
+      : 0;
 
-  const series = COMPLETION_TIME_SERIES.map((pt, i) =>
-    i === COMPLETION_TIME_SERIES.length - 1
-      ? { ...pt, hours: avgHours, label: liveTodayLabel }
-      : pt
-  );
+  const avgLabel = completedWithDur.length > 0 ? formatDurationRu(avgHours) : '—';
 
-  // Sparkline geometry
+  // Build real sparkline geometry when >= 2 completed tasks exist
   const W = 248;
-  const H = 64;
+  const H = 60;
   const padX = 6;
   const padY = 8;
-  const maxH = 7.5;
-  const minH = 2.0;
+  const maxH = Math.max(6.5, ...completedWithDur.map((c) => c.hours * 1.15));
+  const minH = 0;
 
-  const coords = series.map((pt, i) => {
-    const x = padX + (i / (series.length - 1)) * (W - padX * 2);
-    const y = padY + ((maxH - pt.hours) / (maxH - minH)) * (H - padY * 2);
+  const coords = completedWithDur.map((pt, i) => {
+    const x =
+      completedWithDur.length === 1
+        ? W / 2
+        : padX + (i / (completedWithDur.length - 1)) * (W - padX * 2);
+    const y = padY + ((maxH - pt.hours) / Math.max(0.1, maxH - minH)) * (H - padY * 2);
     return { x, y, pt };
   });
 
@@ -392,10 +396,15 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
     return `${acc} C ${cx} ${prev.y}, ${cx} ${c.y}, ${c.x} ${c.y}`;
   }, '');
 
-  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${H} L ${coords[0].x} ${H} Z`;
-  const targetY = padY + ((maxH - 6.0) / (maxH - minH)) * (H - padY * 2);
+  const areaPath =
+    coords.length >= 2
+      ? `${linePath} L ${coords[coords.length - 1].x} ${H} L ${coords[0].x} ${H} Z`
+      : '';
+  const targetY = padY + ((maxH - 6.0) / Math.max(0.1, maxH - minH)) * (H - padY * 2);
   const activePoint =
-    hoveredPtIdx !== null ? coords[hoveredPtIdx] : coords[coords.length - 1];
+    hoveredPtIdx !== null && coords[hoveredPtIdx]
+      ? coords[hoveredPtIdx]
+      : coords[coords.length - 1] ?? null;
 
   return (
     <div className="card-surface rounded-2xl px-5 py-4 flex flex-col justify-between">
@@ -413,13 +422,13 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
       {/* Progress Donut */}
       <div className="mt-3">
         <div className="text-[11.5px] font-medium text-[#7C7B93] mb-2.5">
-          Прогресс по задачам · {tasks.length} всего ({doneSubtasks}/{allSubtasks.length} шагов)
+          Статусы задач · {tasks.length} всего
         </div>
         <div className="flex items-center gap-4">
           <MultiDonut
             segments={statusSegments}
-            centerValue={`${animatedProgress}%`}
-            centerLabel="шагов"
+            centerValue={tasks.length > 0 ? `${animatedProgress}%` : '—'}
+            centerLabel="готово"
             size={84}
             strokeWidth={8.5}
             hoveredKey={hoveredStatus}
@@ -453,108 +462,120 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
 
       {/* Время до выполнения задач */}
       <div>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-[11.5px] font-medium text-[#7C7B93]">
             Время до выполнения задач
           </span>
-          {hoveredPtIdx !== null && (
-            <span className="text-[11px] font-semibold text-[#6355E8]">
-              {activePoint.pt.date} · {activePoint.pt.label}
+          {hoveredPtIdx !== null && activePoint && (
+            <span className="text-[10.5px] font-semibold text-[#6355E8] truncate max-w-[130px]">
+              {activePoint.pt.date} · {formatDurationRu(activePoint.pt.hours)}
             </span>
           )}
         </div>
 
         <div className="mt-1 flex items-baseline gap-2 flex-wrap">
           <span className="text-[22px] font-bold tracking-[-0.03em] text-[#17162E] tabular-nums">
-            {activePoint.pt.label}
+            {hoveredPtIdx !== null && activePoint
+              ? formatDurationRu(activePoint.pt.hours)
+              : avgLabel}
           </span>
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#ECFDF5] text-[#059669]">
-            -24%
-          </span>
-          <span className="text-[11px] text-[#8A89A2]">при цели 6ч</span>
+          {completedWithDur.length > 0 ? (
+            <span className="text-[11px] text-[#8A89A2]">
+              среднее по {completedWithDur.length} закрытым (цель 6ч)
+            </span>
+          ) : (
+            <span className="text-[11px] text-[#8A89A2]">появится после закрытия задач</span>
+          )}
         </div>
 
-        {/* Sparkline */}
-        <div className="mt-2">
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            className="w-full h-[60px] overflow-visible"
-            onMouseLeave={() => setHoveredPtIdx(null)}
-          >
-            <defs>
-              <linearGradient id="timeSparkFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#6355E8" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#6355E8" stopOpacity="0.0" />
-              </linearGradient>
-            </defs>
-
-            {/* 6ч target dashed line */}
-            <line
-              x1={padX}
-              y1={targetY}
-              x2={W - padX}
-              y2={targetY}
-              stroke="#D8D8EA"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-            <text
-              x={W - padX}
-              y={targetY - 3}
-              textAnchor="end"
-              fontSize="8.5"
-              fill="#9B9AB0"
-              fontWeight="500"
+        {coords.length >= 2 ? (
+          <div className="mt-2">
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="w-full h-[58px] overflow-visible"
+              onMouseLeave={() => setHoveredPtIdx(null)}
             >
-              6ч цель
-            </text>
+              <defs>
+                <linearGradient id="timeSparkFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#6355E8" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="#6355E8" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
 
-            <path d={areaPath} fill="url(#timeSparkFill)" />
-
-            <path
-              d={linePath}
-              fill="none"
-              stroke="#6355E8"
-              strokeWidth="2.1"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-
-            <circle
-              cx={activePoint.x}
-              cy={activePoint.y}
-              r="6.5"
-              fill="#6355E8"
-              fillOpacity="0.16"
-            />
-            <circle
-              cx={activePoint.x}
-              cy={activePoint.y}
-              r="3.2"
-              fill="#6355E8"
-              stroke="#FFFFFF"
-              strokeWidth="1.5"
-            />
-
-            {coords.map((c, idx) => (
-              <rect
-                key={c.pt.date}
-                x={c.x - 16}
-                y={0}
-                width={32}
-                height={H}
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredPtIdx(idx)}
+              <line
+                x1={padX}
+                y1={targetY}
+                x2={W - padX}
+                y2={targetY}
+                stroke="#D8D8EA"
+                strokeWidth="1"
+                strokeDasharray="3 3"
               />
-            ))}
-          </svg>
+              <text
+                x={W - padX}
+                y={targetY - 3}
+                textAnchor="end"
+                fontSize="8.5"
+                fill="#9B9AB0"
+                fontWeight="500"
+              >
+                6ч цель
+              </text>
 
-          <div className="flex items-center justify-between text-[10px] font-medium text-[#9B9AB0] mt-0.5 px-0.5">
-            <span>2 нед. назад</span>
-            <span>Сегодня</span>
+              <path d={areaPath} fill="url(#timeSparkFill)" />
+              <path
+                d={linePath}
+                fill="none"
+                stroke="#6355E8"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+
+              {activePoint && (
+                <>
+                  <circle
+                    cx={activePoint.x}
+                    cy={activePoint.y}
+                    r="6.5"
+                    fill="#6355E8"
+                    fillOpacity="0.16"
+                  />
+                  <circle
+                    cx={activePoint.x}
+                    cy={activePoint.y}
+                    r="3.2"
+                    fill="#6355E8"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.5"
+                  />
+                </>
+              )}
+
+              {coords.map((c, idx) => (
+                <rect
+                  key={idx}
+                  x={c.x - 14}
+                  y={0}
+                  width={28}
+                  height={H}
+                  fill="transparent"
+                  className="cursor-pointer"
+                  onMouseEnter={() => setHoveredPtIdx(idx)}
+                />
+              ))}
+            </svg>
+
+            <div className="flex items-center justify-between text-[10px] font-medium text-[#9B9AB0] mt-0.5 px-0.5">
+              <span>{completedWithDur[0]?.date}</span>
+              <span>{completedWithDur[completedWithDur.length - 1]?.date}</span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-2.5 h-[56px] rounded-xl bg-[#FAFAFE] border border-dashed border-[#E6E5F4] flex items-center justify-center text-[11.5px] text-[#8E8DA6] px-3 text-center">
+            Закройте хотя бы 2 задачи — график времени построится сам
+          </div>
+        )}
       </div>
     </div>
   );

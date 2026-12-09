@@ -111,38 +111,44 @@ export function NotificationsPopover({
 
       {/* Items */}
       <div className="max-h-[340px] overflow-y-auto divide-y divide-[#F4F4FA]">
-        {filtered.map((item) => (
-          <button
-            key={item.id}
-            onClick={() => onClickItem(item)}
-            className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-[#FAF9FE] transition-colors cursor-pointer ${
-              item.unread ? 'bg-[#FDFCFF]' : 'bg-white'
-            }`}
-          >
-            <EntityAvatar avatarKey={item.avatarKey} size={32} />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[12.5px] font-semibold text-[#17162E] truncate">
-                  {item.title}
-                </span>
-                {item.urgentTag && (
-                  <span className="shrink-0 px-1.5 py-[1px] rounded-full text-[10px] font-semibold bg-[#FFE4E6] text-[#E11D48]">
-                    Срочно
+        {filtered.length === 0 ? (
+          <div className="py-8 px-4 text-center text-[12.5px] text-[#8E8DA6]">
+            Новых уведомлений нет — всё спокойно
+          </div>
+        ) : (
+          filtered.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => onClickItem(item)}
+              className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-[#FAF9FE] transition-colors cursor-pointer ${
+                item.unread ? 'bg-[#FDFCFF]' : 'bg-white'
+              }`}
+            >
+              <EntityAvatar avatarKey={item.avatarKey} size={32} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[12.5px] font-semibold text-[#17162E] truncate">
+                    {item.title}
                   </span>
-                )}
+                  {item.urgentTag && (
+                    <span className="shrink-0 px-1.5 py-[1px] rounded-full text-[10px] font-semibold bg-[#FFE4E6] text-[#E11D48]">
+                      Срочно
+                    </span>
+                  )}
+                </div>
+                <p className="text-[12px] text-[#6E6D85] leading-snug mt-0.5 line-clamp-2">
+                  {item.subtitle}
+                </p>
+                <span className="text-[10.5px] font-medium text-[#9A99B0] mt-1 inline-block">
+                  {item.timeAgo}
+                </span>
               </div>
-              <p className="text-[12px] text-[#6E6D85] leading-snug mt-0.5 line-clamp-2">
-                {item.subtitle}
-              </p>
-              <span className="text-[10.5px] font-medium text-[#9A99B0] mt-1 inline-block">
-                {item.timeAgo}
-              </span>
-            </div>
-            {item.unread && (
-              <span className="w-2 h-2 rounded-full bg-[#6355E8] mt-1.5 shrink-0" />
-            )}
-          </button>
-        ))}
+              {item.unread && (
+                <span className="w-2 h-2 rounded-full bg-[#6355E8] mt-1.5 shrink-0" />
+              )}
+            </button>
+          ))
+        )}
       </div>
     </div>
   );

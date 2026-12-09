@@ -205,9 +205,6 @@ export function CreateTaskModal({
                       <div className="text-[12.5px] sm:text-[13px] font-semibold text-[#17162E] leading-tight truncate">
                         {member.name}
                       </div>
-                      <div className="hidden sm:block text-[10px] text-[#83829A] truncate">
-                        {member.role}
-                      </div>
                     </div>
                   </button>
                 );

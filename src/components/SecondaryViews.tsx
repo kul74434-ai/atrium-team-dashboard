@@ -5,17 +5,23 @@ import {
   ArrowLeft,
   FolderKanban,
   ListChecks,
-  RotateCcw,
   Users,
   BarChart3,
   Settings,
   Trash2,
+  LayoutList,
+  Columns3,
+  ArrowRight,
+  Pencil,
 } from 'lucide-react';
 import {
+  computeTaskDurationHours,
   formatAssigneeNames,
   formatDueLabel,
+  formatDurationRu,
   getLocalDateStr,
   getTaskAssignees,
+  isTaskCompletedOnTime,
   MemberId,
   NavSection,
   PRIORITY_META,
@@ -23,10 +29,13 @@ import {
   STATUS_META,
   TaskItem,
   TaskPriority,
+  TaskStatus,
   TEAM_MEMBERS,
 } from '../data/teamData';
 import { AssigneeAvatarGroup, PortraitAvatar } from './Avatars';
 import { OnTimeSlaCard, TeamPulseCard, WeeklyTasksChart } from './Charts';
+
+const PROJECT_COLORS = ['#6355E8', '#10B981', '#F59E0B', '#EC4899', '#0EA5E9', '#8B5CF6'];
 
 interface SecondaryViewsProps {
   section: NavSection;
@@ -36,11 +45,14 @@ interface SecondaryViewsProps {
   completingIds: Record<string, boolean>;
   onSelectTask: (task: TaskItem) => void;
   onCompleteTask: (task: TaskItem) => void;
+  onUpdateTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
   onToggleAssignee: (taskId: string, memberId: MemberId) => void;
+  onUpdateProject: (proj: ProjectItem) => void;
+  onDeleteProject: (projectId: string) => void;
+  onClearDoneTasks: () => void;
   onOpenNewTask: (opts?: { projectId?: string; assigneeId?: MemberId }) => void;
   onBackToday: () => void;
-  onResetDemoData: () => void;
   isCloudEnabled?: boolean;
   linkedTelegramMembers?: string[];
 }
@@ -53,17 +65,24 @@ export function SecondaryViews({
   completingIds,
   onSelectTask,
   onCompleteTask,
+  onUpdateTask,
   onDeleteTask,
   onToggleAssignee,
+  onUpdateProject,
+  onDeleteProject,
+  onClearDoneTasks,
   onOpenNewTask,
   onBackToday,
-  onResetDemoData,
   isCloudEnabled = false,
   linkedTelegramMembers = [],
 }: SecondaryViewsProps) {
   const [memberFilter, setMemberFilter] = useState<'all' | MemberId>('all');
   const [statusFilter, setStatusFilter] = useState<'active' | 'done' | 'all'>('active');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
+  const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
+  const [editingProj, setEditingProj] = useState(false);
+  const [projNameDraft, setProjNameDraft] = useState('');
+  const [projDescDraft, setProjDescDraft] = useState('');
   const todayStr = getLocalDateStr(0);
 
   const renderTaskRow = (task: TaskItem) => {
@@ -184,7 +203,7 @@ export function SecondaryViews({
     );
   };
 
-  // 1. PROJECT DETAIL VIEW
+  // 1. PROJECT DETAIL VIEW (with inline edit & delete project!)
   if (activeProjectId) {
     const project = projects.find((p) => p.id === activeProjectId);
     if (!project) return null;
@@ -202,32 +221,104 @@ export function SecondaryViews({
           Назад в Сегодня
         </button>
 
-        <div className="card-surface rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div
-              className="w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-sm"
-              style={{ backgroundColor: project.color }}
-            >
-              <FolderKanban size={20} />
+        <div className="card-surface rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <div
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0"
+                style={{ backgroundColor: project.color }}
+              >
+                <FolderKanban size={20} />
+              </div>
+              {editingProj ? (
+                <div className="flex-1 space-y-2 max-w-[420px]">
+                  <input
+                    type="text"
+                    value={projNameDraft}
+                    onChange={(e) => setProjNameDraft(e.target.value)}
+                    className="w-full rounded-lg border border-[#6355E8] px-2.5 py-1 text-[15px] font-semibold text-[#17162E] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={projDescDraft}
+                    onChange={(e) => setProjDescDraft(e.target.value)}
+                    placeholder="Описание проекта"
+                    className="w-full rounded-lg border border-[#E2E2F0] px-2.5 py-1 text-[12px] text-[#5E5D75] focus:outline-none"
+                  />
+                  <div className="flex items-center gap-2 pt-0.5">
+                    {PROJECT_COLORS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => onUpdateProject({ ...project, color: c })}
+                        className={`w-5 h-5 rounded-full cursor-pointer ${
+                          project.color === c ? 'ring-2 ring-offset-1 ring-[#6355E8]' : ''
+                        }`}
+                        style={{ backgroundColor: c }}
+                      />
+                    ))}
+                    <button
+                      onClick={() => {
+                        if (projNameDraft.trim()) {
+                          onUpdateProject({
+                            ...project,
+                            name: projNameDraft.trim(),
+                            description: projDescDraft.trim(),
+                          });
+                        }
+                        setEditingProj(false);
+                      }}
+                      className="ml-2 px-2.5 py-1 rounded-lg bg-[#6355E8] text-white text-[11.5px] font-semibold cursor-pointer"
+                    >
+                      Сохранить
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[18px] font-semibold text-[#17162E] truncate">
+                      {project.name}
+                    </h2>
+                    <button
+                      onClick={() => {
+                        setProjNameDraft(project.name);
+                        setProjDescDraft(project.description);
+                        setEditingProj(true);
+                      }}
+                      title="Переименовать проект"
+                      className="w-6 h-6 rounded-md text-[#8C8BA3] hover:text-[#6355E8] hover:bg-[#F3F0FF] flex items-center justify-center cursor-pointer"
+                    >
+                      <Pencil size={12} />
+                    </button>
+                  </div>
+                  <p className="text-[12.5px] text-[#7D7C94]">{project.description}</p>
+                </div>
+              )}
             </div>
-            <div>
-              <h2 className="text-[18px] font-semibold text-[#17162E]">{project.name}</h2>
-              <p className="text-[12.5px] text-[#7D7C94]">{project.description}</p>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-3">
-            <div className="px-3.5 py-2 rounded-xl bg-[#F6F5FE] text-center">
-              <div className="text-[16px] font-bold text-[#6355E8]">{pct}%</div>
-              <div className="text-[10.5px] text-[#7B7A94]">Готовность</div>
+            <div className="flex items-center gap-2.5">
+              <div className="px-3.5 py-2 rounded-xl bg-[#F6F5FE] text-center">
+                <div className="text-[16px] font-bold text-[#6355E8]">{pct}%</div>
+                <div className="text-[10.5px] text-[#7B7A94]">Готовность</div>
+              </div>
+              <button
+                onClick={() => onOpenNewTask({ projectId: project.id })}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_14px_rgba(99,85,232,0.28)] cursor-pointer"
+              >
+                <Plus size={14} strokeWidth={2.5} />
+                Задача в проект
+              </button>
+              {projects.length > 1 && (
+                <button
+                  onClick={() => onDeleteProject(project.id)}
+                  title="Удалить проект"
+                  className="w-9 h-9 rounded-xl border border-[#EFEFF8] text-[#9A99B0] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
             </div>
-            <button
-              onClick={() => onOpenNewTask({ projectId: project.id })}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_14px_rgba(99,85,232,0.28)] cursor-pointer"
-            >
-              <Plus size={14} strokeWidth={2.5} />
-              Задача в проект
-            </button>
           </div>
         </div>
 
@@ -247,20 +338,18 @@ export function SecondaryViews({
     );
   }
 
-  // 2. TEAM 3-COLUMN DISTRIBUTION BOARD (Оля, Алина, Витя)
+  // 2. TEAM 3-COLUMN BOARD (Оля, Алина, Витя)
   if (section === 'team') {
     return (
       <div className="space-y-4 animate-fade-slide-up">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[17px] font-semibold text-[#17162E] flex items-center gap-2">
-              <Users size={18} className="text-[#6355E8]" />
-              Распределение по команде
-            </h2>
-            <p className="text-[12.5px] text-[#7D7C94] mt-0.5">
-              Следите за загрузкой Оли, Алины и Вити, переназначайте задачи и ставьте новые
-            </p>
-          </div>
+        <div>
+          <h2 className="text-[17px] font-semibold text-[#17162E] flex items-center gap-2">
+            <Users size={18} className="text-[#6355E8]" />
+            Распределение по команде
+          </h2>
+          <p className="text-[12.5px] text-[#7D7C94] mt-0.5">
+            Нагрузка Оли, Алины и Вити — добавляйте соисполнителей в 1 клик
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
@@ -282,10 +371,12 @@ export function SecondaryViews({
                   <div className="flex items-center gap-2.5">
                     <PortraitAvatar person={member.avatarKey} size={38} />
                     <div>
-                      <div className="text-[14.5px] font-semibold text-[#17162E]">
+                      <div className="text-[15px] font-semibold text-[#17162E]">
                         {member.name}
                       </div>
-                      <div className="text-[11px] text-[#7D7C94]">{member.role}</div>
+                      <div className="text-[11px] text-[#7D7C94]">
+                        {memberActive.length} в работе · {memberDone} закрыто
+                      </div>
                     </div>
                   </div>
                   <button
@@ -378,7 +469,6 @@ export function SecondaryViews({
                             )}
                           </div>
 
-                          {/* Quick multi-assignee toggle pills + Done */}
                           <div className="pt-2 border-t border-[#F4F4FA] flex items-center justify-between gap-2">
                             <div className="flex items-center gap-1 flex-wrap">
                               {TEAM_MEMBERS.map((m) => {
@@ -388,11 +478,6 @@ export function SecondaryViews({
                                     key={m.id}
                                     type="button"
                                     onClick={() => onToggleAssignee(task.id, m.id)}
-                                    title={
-                                      assigned
-                                        ? `Снять ${m.name} с задачи`
-                                        : `Добавить ${m.name} к задаче`
-                                    }
                                     className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
                                       assigned
                                         ? 'bg-[#6355E8] text-white'
@@ -435,7 +520,7 @@ export function SecondaryViews({
     );
   }
 
-  // 3. ANALYTICS VIEW (SLA + Completion Time + Per-person stats)
+  // 3. ANALYTICS VIEW — 100% REAL CALCULATED METRICS
   if (section === 'analytics') {
     return (
       <div className="space-y-4 animate-fade-slide-up">
@@ -460,10 +545,10 @@ export function SecondaryViews({
 
         <div className="card-surface rounded-2xl p-5">
           <h3 className="text-[14.5px] font-semibold text-[#17162E] mb-3.5">
-            Показатели по участникам команды
+            Реальные показатели по участникам
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {TEAM_MEMBERS.map((m, i) => {
+            {TEAM_MEMBERS.map((m) => {
               const active = tasks.filter(
                 (t) => getTaskAssignees(t).includes(m.id) && t.status !== 'done'
               );
@@ -471,8 +556,18 @@ export function SecondaryViews({
                 (t) => getTaskAssignees(t).includes(m.id) && t.status === 'done'
               );
               const overdue = active.filter((t) => t.dueDate < todayStr).length;
-              const baseOnTime = [94, 91, 86][i] ?? 90;
-              const avgTime = ['3ч 20м', '3ч 45м', '3ч 35м'][i] ?? '3ч 30м';
+              const onTimeDone = done.filter(isTaskCompletedOnTime).length;
+              const onTimePct =
+                done.length + overdue > 0
+                  ? `${Math.round((onTimeDone / (done.length + overdue)) * 100)}%`
+                  : '—';
+              const durs = done
+                .map(computeTaskDurationHours)
+                .filter((x): x is number => x !== null);
+              const avgTime =
+                durs.length > 0
+                  ? formatDurationRu(durs.reduce((a, b) => a + b, 0) / durs.length)
+                  : '—';
 
               return (
                 <div
@@ -482,14 +577,16 @@ export function SecondaryViews({
                   <div className="flex items-center gap-2.5">
                     <PortraitAvatar person={m.avatarKey} size={36} />
                     <div>
-                      <div className="text-[14px] font-semibold text-[#17162E]">{m.fullName}</div>
-                      <div className="text-[11.5px] text-[#7D7C94]">{m.role}</div>
+                      <div className="text-[14.5px] font-semibold text-[#17162E]">{m.name}</div>
+                      <div className="text-[11px] text-[#7D7C94]">
+                        Всего задач: {active.length + done.length}
+                      </div>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[12px]">
                     <div className="p-2.5 rounded-lg bg-white border border-[#F0F0F8]">
                       <div className="text-[#83829A] text-[10.5px]">Вовремя</div>
-                      <div className="font-bold text-[#6355E8] text-[15px] mt-0.5">{baseOnTime}%</div>
+                      <div className="font-bold text-[#6355E8] text-[15px] mt-0.5">{onTimePct}</div>
                     </div>
                     <div className="p-2.5 rounded-lg bg-white border border-[#F0F0F8]">
                       <div className="text-[#83829A] text-[10.5px]">Ср. время</div>
@@ -523,6 +620,8 @@ export function SecondaryViews({
 
   // 4. SETTINGS VIEW
   if (section === 'settings') {
+    const doneCount = tasks.filter((t) => t.status === 'done').length;
+
     return (
       <div className="card-surface rounded-2xl p-6 max-w-[640px] animate-fade-slide-up space-y-5">
         <div className="flex items-center gap-2.5">
@@ -533,27 +632,11 @@ export function SecondaryViews({
         <div className="divide-y divide-[#F1F1F8]">
           <div className="py-4 flex items-center justify-between gap-4">
             <div>
-              <div className="text-[13.5px] font-semibold text-[#17162E]">Участники команды</div>
-              <div className="text-[12px] text-[#7D7C94]">
-                Оля Смирнова, Алина Волкова, Витя Соколов
-              </div>
+              <div className="text-[13.5px] font-semibold text-[#17162E]">Участники</div>
+              <div className="text-[12px] text-[#7D7C94]">Оля, Алина, Витя</div>
             </div>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#ECFDF5] text-[#059669]">
-              3 активны
-            </span>
-          </div>
-
-          <div className="py-4 flex items-center justify-between gap-4">
-            <div>
-              <div className="text-[13.5px] font-semibold text-[#17162E]">
-                Целевое время выполнения задачи
-              </div>
-              <div className="text-[12px] text-[#7D7C94]">
-                Используется как линия цели на графике «Время до выполнения задач»
-              </div>
-            </div>
-            <span className="px-3 py-1 rounded-lg text-[12.5px] font-semibold bg-[#F5F5FA] text-[#17162E]">
-              6 часов
+              3 в команде
             </span>
           </div>
 
@@ -572,8 +655,8 @@ export function SecondaryViews({
               </div>
               <div className="text-[12px] text-[#7D7C94] mt-0.5">
                 {isCloudEnabled
-                  ? 'Облачная синхронизация Supabase Realtime активна — задачи из Telegram появляются мгновенно'
-                  : 'Ожидает подключения ключей Supabase (пока работает локальное сохранение)'}
+                  ? 'Синхронизация Supabase Realtime активна. В общем чате бот реагирует на @ram_kul_bot, /task или #задача.'
+                  : 'Локальный режим (без облачной синхронизации)'}
               </div>
               {isCloudEnabled && (
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
@@ -614,18 +697,19 @@ export function SecondaryViews({
           <div className="py-4 flex items-center justify-between gap-4">
             <div>
               <div className="text-[13.5px] font-semibold text-[#17162E]">
-                Сброс демо-данных
+                Очистить выполненные задачи
               </div>
               <div className="text-[12px] text-[#7D7C94]">
-                Восстановить исходные проекты и задачи Оли, Алины и Вити
+                Удалить из базы закрытые задачи ({doneCount}), чтобы список оставался чистым
               </div>
             </div>
             <button
-              onClick={onResetDemoData}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6] transition-colors cursor-pointer shrink-0"
+              onClick={onClearDoneTasks}
+              disabled={doneCount === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6] disabled:opacity-40 transition-colors cursor-pointer shrink-0"
             >
-              <RotateCcw size={12} />
-              Сбросить демо
+              <Trash2 size={12} />
+              Очистить ({doneCount})
             </button>
           </div>
         </div>
@@ -633,11 +717,10 @@ export function SecondaryViews({
     );
   }
 
-  // 5. ALL TASKS & REVIEW QUEUE
-  const isReviewOnly = section === 'review';
+  // 5. ALL TASKS — LIST & 3-COLUMN KANBAN BOARD
   const filteredTasks = tasks
     .filter((t) => {
-      if (isReviewOnly) return t.status === 'review';
+      if (viewMode === 'board') return true;
       if (statusFilter === 'active') return t.status !== 'done';
       if (statusFilter === 'done') return t.status === 'done';
       return true;
@@ -654,33 +737,82 @@ export function SecondaryViews({
       return a.dueDate.localeCompare(b.dueDate);
     });
 
+  const kanbanCols: { id: TaskStatus; title: string; dot: string; items: TaskItem[] }[] = [
+    {
+      id: 'todo',
+      title: 'К выполнению',
+      dot: '#9A99B0',
+      items: filteredTasks.filter((t) => t.status === 'todo'),
+    },
+    {
+      id: 'in_progress',
+      title: 'В работе',
+      dot: '#6355E8',
+      items: filteredTasks.filter((t) => t.status === 'in_progress' || t.status === 'review'),
+    },
+    {
+      id: 'done',
+      title: 'Готово',
+      dot: '#10B981',
+      items: filteredTasks.filter((t) => t.status === 'done'),
+    },
+  ];
+
   return (
     <div className="space-y-4 animate-fade-slide-up">
-      <div className="card-surface rounded-2xl p-5">
+      <div className="card-surface rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
             <h2 className="text-[17px] font-semibold text-[#17162E] flex items-center gap-2">
-              {isReviewOnly ? 'Задачи на проверке' : 'Все задачи команды'}
+              Задачи команды
               <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold bg-[#F2F0FF] text-[#6355E8]">
                 {filteredTasks.length}
               </span>
             </h2>
             <p className="text-[12.5px] text-[#807F96] mt-0.5">
-              Кликните по любой задаче, чтобы открыть чек-лист подзадач или поменять исполнителя
+              Переключайтесь между списком и канбан-доской
             </p>
           </div>
 
-          <button
-            onClick={() => onOpenNewTask()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_12px_rgba(99,85,232,0.28)] cursor-pointer"
-          >
-            <Plus size={14} strokeWidth={2.5} />
-            Новая задача
-          </button>
+          <div className="flex items-center gap-2">
+            {/* List / Kanban Board toggle */}
+            <div className="flex items-center bg-[#F4F4FA] p-0.5 rounded-xl">
+              <button
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
+                  viewMode === 'list'
+                    ? 'bg-white text-[#17162E] shadow-2xs'
+                    : 'text-[#73728A] hover:text-[#17162E]'
+                }`}
+              >
+                <LayoutList size={13} />
+                Список
+              </button>
+              <button
+                onClick={() => setViewMode('board')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer ${
+                  viewMode === 'board'
+                    ? 'bg-white text-[#6355E8] shadow-2xs'
+                    : 'text-[#73728A] hover:text-[#17162E]'
+                }`}
+              >
+                <Columns3 size={13} />
+                Доска
+              </button>
+            </div>
+
+            <button
+              onClick={() => onOpenNewTask()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_12px_rgba(99,85,232,0.28)] cursor-pointer"
+            >
+              <Plus size={14} strokeWidth={2.5} />
+              Новая задача
+            </button>
+          </div>
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 mb-2 border-b border-[#F1F1F8]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 mb-3 border-b border-[#F1F1F8]">
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               onClick={() => setMemberFilter('all')}
@@ -707,8 +839,8 @@ export function SecondaryViews({
             ))}
           </div>
 
-          {!isReviewOnly && (
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            {viewMode === 'list' && (
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'active' | 'done' | 'all')}
@@ -718,28 +850,161 @@ export function SecondaryViews({
                 <option value="done">Выполненные</option>
                 <option value="all">Все статусы</option>
               </select>
+            )}
 
-              <select
-                value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
-                className="h-[30px] px-2.5 rounded-lg border border-[#E4E4F0] text-[12px] font-medium text-[#4A4964] bg-white focus:outline-none"
-              >
-                <option value="all">Любой приоритет</option>
-                <option value="urgent">Срочный</option>
-                <option value="high">Высокий</option>
-                <option value="medium">Средний</option>
-                <option value="low">Низкий</option>
-              </select>
-            </div>
-          )}
+            <select
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value as 'all' | TaskPriority)}
+              className="h-[30px] px-2.5 rounded-lg border border-[#E4E4F0] text-[12px] font-medium text-[#4A4964] bg-white focus:outline-none"
+            >
+              <option value="all">Любой приоритет</option>
+              <option value="urgent">Срочный</option>
+              <option value="high">Высокий</option>
+              <option value="medium">Средний</option>
+              <option value="low">Низкий</option>
+            </select>
+          </div>
         </div>
 
-        {filteredTasks.length === 0 ? (
-          <div className="py-10 text-center text-[13px] text-[#84839B]">
-            По выбранным фильтрам задач нет.
-          </div>
+        {viewMode === 'list' ? (
+          filteredTasks.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-[#84839B]">
+              По выбранным фильтрам задач нет.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F2F2F8]">{filteredTasks.map(renderTaskRow)}</div>
+          )
         ) : (
-          <div className="divide-y divide-[#F2F2F8]">{filteredTasks.map(renderTaskRow)}</div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 items-start">
+            {kanbanCols.map((col) => (
+              <div
+                key={col.id}
+                className="rounded-2xl bg-[#F8F8FD] border border-[#ECECF6] p-3 space-y-2.5"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: col.dot }}
+                    />
+                    <span className="text-[13px] font-semibold text-[#17162E]">{col.title}</span>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white text-[#6F6E85] border border-[#EBEBF5]">
+                    {col.items.length}
+                  </span>
+                </div>
+
+                {col.items.length === 0 ? (
+                  <div className="py-6 text-center text-[12px] text-[#9A99B0]">Пусто</div>
+                ) : (
+                  <div className="space-y-2">
+                    {col.items.map((task) => {
+                      const assignees = getTaskAssignees(task);
+                      const proj = projects.find((p) => p.id === task.projectId);
+                      const due = formatDueLabel(task.dueDate, task.dueTime);
+                      const doneS = task.subtasks.filter((s) => s.done).length;
+                      return (
+                        <div
+                          key={task.id}
+                          className="p-3 rounded-xl bg-white border border-[#ECECF6] hover:border-[#CFC9FA] transition-all space-y-2 shadow-2xs"
+                        >
+                          <div
+                            onClick={() => onSelectTask(task)}
+                            className="cursor-pointer space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span
+                                className={`text-[13px] font-semibold leading-snug ${
+                                  task.status === 'done'
+                                    ? 'line-through text-[#9A99B0]'
+                                    : 'text-[#17162E]'
+                                }`}
+                              >
+                                {task.title}
+                              </span>
+                              <span
+                                className={`shrink-0 px-1.5 py-[1px] rounded-full text-[10px] font-semibold ${
+                                  PRIORITY_META[task.priority].pillClass
+                                }`}
+                              >
+                                {PRIORITY_META[task.priority].label}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-[#7D7C94]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <AssigneeAvatarGroup memberIds={assignees} size={22} />
+                                <span className="truncate">{proj?.name}</span>
+                              </div>
+                              <span
+                                className={`font-semibold shrink-0 ${
+                                  due.isOverdue && task.status !== 'done'
+                                    ? 'text-[#E11D48]'
+                                    : 'text-[#7D7C94]'
+                                }`}
+                              >
+                                {due.text}
+                              </span>
+                            </div>
+
+                            {task.subtasks.length > 0 && (
+                              <div className="text-[10.5px] font-medium text-[#6355E8] flex items-center gap-1">
+                                <ListChecks size={11} />
+                                {doneS}/{task.subtasks.length} подзадач
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="pt-2 border-t border-[#F4F4FA] flex items-center justify-between gap-1.5">
+                            {col.id === 'todo' && (
+                              <button
+                                onClick={() => onUpdateTask({ ...task, status: 'in_progress' })}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F3F0FF] hover:bg-[#6355E8] text-[#5B4CE2] hover:text-white transition-colors cursor-pointer"
+                              >
+                                В работу
+                                <ArrowRight size={11} />
+                              </button>
+                            )}
+                            {col.id === 'in_progress' && (
+                              <button
+                                onClick={() => onCompleteTask(task)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#ECFDF5] hover:bg-[#10B981] text-[#059669] hover:text-white transition-colors cursor-pointer"
+                              >
+                                <Check size={11} strokeWidth={2.8} />
+                                Готово
+                              </button>
+                            )}
+                            {col.id === 'done' && (
+                              <button
+                                onClick={() =>
+                                  onUpdateTask({
+                                    ...task,
+                                    status: 'in_progress',
+                                    completedAt: undefined,
+                                  })
+                                }
+                                className="px-2 py-1 rounded-lg text-[11px] font-medium text-[#6F6E85] hover:bg-[#F4F4FA] cursor-pointer"
+                              >
+                                Вернуть
+                              </button>
+                            )}
+
+                            <button
+                              onClick={() => onDeleteTask(task.id)}
+                              title="Удалить задачу"
+                              className="w-6 h-6 rounded-lg text-[#A2A1B8] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center cursor-pointer ml-auto"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>
