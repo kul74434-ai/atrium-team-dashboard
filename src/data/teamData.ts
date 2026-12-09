@@ -267,26 +267,26 @@ export const PRIORITY_META: Record<
   urgent: {
     label: 'Срочный',
     rank: 0,
-    pillClass: 'bg-[#FFE4E6] text-[#BE123C]',
-    dotColor: '#E11D48',
+    pillClass: 'bg-[#FF3B30]/12 text-[#D70015]',
+    dotColor: '#FF3B30',
   },
   high: {
     label: 'Высокий',
     rank: 1,
-    pillClass: 'bg-[#FEF3C7] text-[#B45309]',
-    dotColor: '#D97706',
+    pillClass: 'bg-[#FF9500]/14 text-[#B25000]',
+    dotColor: '#FF9500',
   },
   medium: {
     label: 'Средний',
     rank: 2,
-    pillClass: 'bg-[#F3F0FF] text-[#6355E8]',
-    dotColor: '#6355E8',
+    pillClass: 'bg-[#007AFF]/12 text-[#007AFF]',
+    dotColor: '#007AFF',
   },
   low: {
     label: 'Низкий',
     rank: 3,
-    pillClass: 'bg-[#F2F2F8] text-[#66657D]',
-    dotColor: '#8A89A2',
+    pillClass: 'bg-black/[0.05] text-[#6E6E73]',
+    dotColor: '#8E8E93',
   },
 };
 
@@ -294,10 +294,10 @@ export const STATUS_META: Record<
   TaskStatus,
   { label: string; pillClass: string }
 > = {
-  todo: { label: 'К выполнению', pillClass: 'bg-[#F2F2F8] text-[#5F5E78]' },
-  in_progress: { label: 'В работе', pillClass: 'bg-[#EEF2FF] text-[#4F46E5]' },
-  review: { label: 'На проверке', pillClass: 'bg-[#FEF3C7] text-[#B45309]' },
-  done: { label: 'Готово', pillClass: 'bg-[#ECFDF5] text-[#059669]' },
+  todo: { label: 'К выполнению', pillClass: 'bg-black/[0.05] text-[#6E6E73]' },
+  in_progress: { label: 'В работе', pillClass: 'bg-[#007AFF]/12 text-[#007AFF]' },
+  review: { label: 'На проверке', pillClass: 'bg-[#FF9500]/14 text-[#B25000]' },
+  done: { label: 'Готово', pillClass: 'bg-[#34C759]/14 text-[#248A3D]' },
 };
 
 export function createInitialTasks(): TaskItem[] {

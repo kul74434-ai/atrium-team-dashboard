@@ -111,7 +111,7 @@ export function TaskDetailDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[490px] h-full bg-white shadow-2xl border-l border-[#E8E7F4] flex flex-col animate-fade-slide-up">
+      <div className="ios-glass-sheet w-full max-w-[490px] h-full sm:h-[calc(100%-24px)] sm:my-3 sm:mr-3 sm:rounded-[26px] flex flex-col animate-fade-slide-up overflow-hidden">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-[#EFEFF8] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -447,7 +447,7 @@ export function TaskDetailDrawer({
                 onCompleteTask(task);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_14px_rgba(99,85,232,0.3)] transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold text-white bg-[#007AFF] hover:bg-[#0066D6] shadow-[0_6px_16px_-4px_rgba(0,122,255,0.45)] transition-all cursor-pointer"
             >
               <CheckCircle2 size={14} />
               Отметить выполненной
@@ -456,7 +456,7 @@ export function TaskDetailDrawer({
             <button
               type="button"
               onClick={() => onUpdateTask({ ...task, status: 'in_progress', completedAt: undefined })}
-              className="px-4 py-2 rounded-xl text-[12.5px] font-semibold text-[#5A4CE0] bg-[#F3F0FF] hover:bg-[#E7E2FF] transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-full text-[13px] font-semibold text-[#007AFF] bg-[#007AFF]/12 hover:bg-[#007AFF]/18 transition-colors cursor-pointer"
             >
               Вернуть в работу
             </button>

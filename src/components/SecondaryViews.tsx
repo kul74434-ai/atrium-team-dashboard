@@ -35,7 +35,7 @@ import {
 import { AssigneeAvatarGroup, PortraitAvatar } from './Avatars';
 import { OnTimeSlaCard, TeamPulseCard, WeeklyTasksChart } from './Charts';
 
-const PROJECT_COLORS = ['#6355E8', '#10B981', '#F59E0B', '#EC4899', '#0EA5E9', '#8B5CF6'];
+const PROJECT_COLORS = ['#007AFF', '#34C759', '#FF9500', '#FF2D55', '#5856D6', '#32ADE6'];
 
 interface SecondaryViewsProps {
   section: NavSection;
@@ -165,10 +165,10 @@ export function SecondaryViews({
               <button
                 onClick={() => onCompleteTask(task)}
                 disabled={isCompleting}
-                className={`min-w-[80px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                className={`min-w-[80px] h-[30px] px-3 rounded-full text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
                   isCompleting
-                    ? 'bg-[#10B981] text-white'
-                    : 'bg-[#6355E8] hover:bg-[#5345D8] text-white'
+                    ? 'bg-[#34C759] text-white'
+                    : 'bg-[#007AFF] hover:bg-[#0066D6] text-white'
                 }`}
               >
                 {isCompleting ? (
@@ -183,7 +183,7 @@ export function SecondaryViews({
             ) : (
               <button
                 onClick={() => onSelectTask(task)}
-                className="min-w-[80px] h-[30px] px-3 rounded-[9px] text-[12px] font-semibold text-[#5E5D75] bg-white border border-[#E2E2F0] hover:bg-[#F5F5FA] cursor-pointer"
+                className="min-w-[80px] h-[30px] px-3 rounded-full text-[12px] font-semibold text-[#3A3A3C] bg-white/80 border border-black/[0.08] hover:bg-white cursor-pointer"
               >
                 Открыть
               </button>
@@ -741,19 +741,19 @@ export function SecondaryViews({
     {
       id: 'todo',
       title: 'К выполнению',
-      dot: '#9A99B0',
+      dot: '#8E8E93',
       items: filteredTasks.filter((t) => t.status === 'todo'),
     },
     {
       id: 'in_progress',
       title: 'В работе',
-      dot: '#6355E8',
+      dot: '#007AFF',
       items: filteredTasks.filter((t) => t.status === 'in_progress' || t.status === 'review'),
     },
     {
       id: 'done',
       title: 'Готово',
-      dot: '#10B981',
+      dot: '#34C759',
       items: filteredTasks.filter((t) => t.status === 'done'),
     },
   ];
@@ -803,7 +803,7 @@ export function SecondaryViews({
 
             <button
               onClick={() => onOpenNewTask()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] shadow-[0_4px_12px_rgba(99,85,232,0.28)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12.5px] font-semibold text-white bg-[#007AFF] hover:bg-[#0066D6] shadow-[0_6px_16px_-4px_rgba(0,122,255,0.45)] cursor-pointer"
             >
               <Plus size={14} strokeWidth={2.5} />
               Новая задача

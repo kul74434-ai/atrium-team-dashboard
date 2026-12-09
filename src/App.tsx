@@ -694,8 +694,8 @@ export function App() {
   }, []);
 
   return (
-    <div className="h-[100dvh] w-screen overflow-hidden flex bg-[#F7F7FC] text-[#17162E]">
-      {/* Left Deep Indigo Sidebar (Desktop fixed + Mobile slide-over drawer) */}
+    <div className="ios-wallpaper h-[100dvh] w-screen overflow-hidden flex text-[#1C1C1E]">
+      {/* Left Floating Liquid Glass Sidebar (Desktop) + Slide-over Drawer (Mobile) */}
       <Sidebar
         activeSection={activeSection}
         activeProjectId={activeProjectId}
@@ -716,49 +716,49 @@ export function App() {
 
       {/* Right Main Canvas */}
       <main className="flex-1 h-full overflow-y-auto relative">
-        <div className="max-w-[1260px] mx-auto px-3.5 sm:px-6 lg:px-7 pt-3.5 sm:pt-4 pb-24 lg:pb-6">
+        <div className="max-w-[1260px] mx-auto px-3.5 sm:px-6 lg:px-6 pt-3.5 sm:pt-4 pb-28 lg:pb-6">
           {/* Top Header Bar */}
           <header className="relative z-40 flex items-center justify-between gap-2.5 sm:gap-4 mb-3.5 sm:mb-4">
             <div className="flex items-center gap-2.5 min-w-0">
-              {/* Mobile hamburger menu button */}
+              {/* Mobile hamburger glass button */}
               <button
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Открыть меню"
-                className="lg:hidden w-[36px] h-[36px] rounded-xl bg-[#1D194E] text-white flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
+                className="lg:hidden ios-glass-pill w-[38px] h-[38px] rounded-full text-[#1C1C1E] flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
               >
                 <Menu size={18} />
               </button>
 
               <div className="min-w-0">
-                <div className="text-[9.5px] sm:text-[10.5px] font-semibold tracking-[0.09em] text-[#8B8AA3] uppercase truncate">
+                <div className="text-[10px] sm:text-[10.5px] font-semibold tracking-[0.07em] text-[#6E6E73] uppercase truncate">
                   {todayHeader.eyebrow}
                 </div>
-                <h1 className="text-[19px] sm:text-[24px] font-bold tracking-[-0.025em] text-[#16152B] leading-tight mt-0.5 truncate">
+                <h1 className="text-[21px] sm:text-[26px] font-bold tracking-[-0.03em] text-[#1C1C1E] leading-tight mt-0.5 truncate">
                   Пульт команды
                 </h1>
               </div>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-              {/* Search / Command Palette Trigger (icon on mobile, clean pill on md+) */}
+              {/* Search / Command Palette Glass Pill */}
               <button
                 onClick={() => {
                   setNotifOpen(false);
                   setCommandOpen(true);
                 }}
                 aria-label="Поиск"
-                className="w-[36px] md:w-[232px] h-[36px] md:px-3.5 rounded-full bg-white border border-[#E7E7F3] hover:border-[#CFCBF4] shadow-[0_1px_2px_rgba(23,22,46,0.03)] flex items-center justify-center md:justify-start gap-2 text-[#8E8DA6] transition-all cursor-pointer group"
+                className="ios-glass-pill w-[38px] md:w-[236px] h-[38px] md:px-3.5 rounded-full flex items-center justify-center md:justify-start gap-2 text-[#6E6E73] transition-all cursor-pointer group active:scale-[0.98]"
               >
                 <Search
                   size={15}
-                  className="text-[#5B5A73] md:text-[#9493AC] group-hover:text-[#6355E8] transition-colors shrink-0"
+                  className="text-[#3A3A3C] md:text-[#8E8E93] group-hover:text-[#007AFF] transition-colors shrink-0"
                 />
-                <span className="hidden md:inline text-[12.5px] truncate">
+                <span className="hidden md:inline text-[13px] truncate">
                   Найти задачу или проект
                 </span>
               </button>
 
-              {/* Primary + Новая задача button (shown on sm+; on mobile there is a central + FAB in bottom nav) */}
+              {/* Primary + Новая задача Apple Blue Pill */}
               <button
                 onClick={() =>
                   setNewTaskModal({
@@ -767,27 +767,27 @@ export function App() {
                     assigneeId: heroFilterMember === 'all' ? undefined : heroFilterMember,
                   })
                 }
-                className="hidden sm:flex h-[36px] px-3.5 rounded-full bg-[#6355E8] hover:bg-[#5345D8] text-white text-[12.5px] font-semibold shadow-[0_4px_14px_rgba(99,85,232,0.32)] items-center gap-1.5 transition-all cursor-pointer shrink-0"
+                className="hidden sm:flex h-[38px] px-4 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white text-[13px] font-semibold shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35),0_8px_20px_-6px_rgba(0,122,255,0.52)] items-center gap-1.5 transition-all cursor-pointer shrink-0 active:scale-[0.97]"
               >
-                <Plus size={14} strokeWidth={2.6} />
+                <Plus size={15} strokeWidth={2.5} />
                 <span>Новая задача</span>
               </button>
 
-              {/* Notification Bell */}
+              {/* Notification Bell Glass Pill */}
               <div className="relative">
                 <button
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={() => setNotifOpen((prev) => !prev)}
                   aria-label="Уведомления"
-                  className={`w-[36px] h-[36px] rounded-full bg-white border flex items-center justify-center transition-all cursor-pointer relative ${
+                  className={`ios-glass-pill w-[38px] h-[38px] rounded-full flex items-center justify-center transition-all cursor-pointer relative active:scale-95 ${
                     notifOpen
-                      ? 'border-[#6355E8] text-[#6355E8] ring-3 ring-[#6355E8]/12'
-                      : 'border-[#E7E7F3] text-[#5B5A73] hover:border-[#CFCBF4] hover:text-[#17162E]'
+                      ? 'text-[#007AFF] ring-2 ring-[#007AFF]/25'
+                      : 'text-[#3A3A3C] hover:text-[#007AFF]'
                   }`}
                 >
                   <Bell size={16} strokeWidth={1.9} />
                   {unreadNotifCount > 0 && (
-                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#6355E8] ring-2 ring-white" />
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#FF3B30] ring-2 ring-white" />
                   )}
                 </button>
 
@@ -830,39 +830,39 @@ export function App() {
             />
           ) : (
             <div className="space-y-3.5">
-              {/* HERO: Сводка команды + 3 карточки участников (Оля, Алина, Витя) */}
+              {/* HERO: iOS 26 Liquid Glass Team Summary Banner */}
               <section
-                className="atrium-hero-banner rounded-[18px] px-5 py-4 text-white shadow-[0_14px_34px_-14px_rgba(44,35,126,0.45)] animate-fade-slide-up"
+                className="atrium-hero-banner rounded-[26px] px-5 py-4 text-white animate-fade-slide-up"
                 style={{ animationDelay: '30ms' }}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.1em] text-[#C8C3FA]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#B2A9FF]" />
+                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.09em] text-white/80">
+                    <span className="w-1.5 h-1.5 rounded-full bg-white/90" />
                     <span>СВОДКА КОМАНДЫ · СЕГОДНЯ</span>
                   </div>
                   {heroFilterMember !== 'all' && (
                     <button
                       onClick={() => setHeroFilterMember('all')}
-                      className="text-[11px] font-medium text-[#E0DCFF] hover:text-white underline cursor-pointer"
+                      className="text-[11.5px] font-semibold text-white/90 hover:text-white underline cursor-pointer"
                     >
                       Показать всех
                     </button>
                   )}
                 </div>
 
-                <h2 className="mt-1.5 text-[20px] sm:text-[22px] font-semibold tracking-[-0.02em] leading-snug">
+                <h2 className="mt-1.5 text-[20px] sm:text-[23px] font-bold tracking-[-0.025em] leading-snug">
                   <span className="text-white">
                     {activeTasksSorted.length} задач в работе.{' '}
                   </span>
-                  <span className="text-[#DCD7FF] font-medium">
+                  <span className="text-white/82 font-medium">
                     {urgentOrTodayCount > 0
                       ? `${urgentOrTodayCount} со сроком сегодня или срочные.`
                       : 'Все срочные задачи закрыты.'}
                   </span>
                 </h2>
 
-                {/* 3 Glassmorphic Team Member Cards: Оля, Алина, Витя */}
-                <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                {/* 3 Frosted Liquid Glass Member Pills: Оля, Алина, Витя */}
+                <div className="mt-3.5 grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {TEAM_MEMBERS.map((member) => {
                     const mActive = activeTasksSorted.filter((t) =>
                       getTaskAssignees(t).includes(member.id)
@@ -880,16 +880,16 @@ export function App() {
                             prev === member.id ? 'all' : member.id
                           )
                         }
-                        className={`text-left flex items-center gap-3 px-3 py-2.5 rounded-xl border backdrop-blur-md transition-all cursor-pointer ${
+                        className={`text-left flex items-center gap-3 px-3.5 py-2.5 rounded-[18px] border backdrop-blur-xl transition-all cursor-pointer active:scale-[0.98] ${
                           isSelected
-                            ? 'bg-white/[0.24] border-white/40 ring-1 ring-white/30'
-                            : 'bg-white/[0.11] hover:bg-white/[0.17] border-white/[0.14]'
+                            ? 'bg-white/[0.28] border-white/55 shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.65)]'
+                            : 'bg-white/[0.15] hover:bg-white/[0.22] border-white/[0.24] shadow-[inset_0_1px_0.5px_rgba(255,255,255,0.35)]'
                         }`}
                       >
                         <PortraitAvatar
                           person={member.avatarKey}
                           size={34}
-                          className="ring-white/25"
+                          className="ring-2 ring-white/40"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
@@ -901,11 +901,11 @@ export function App() {
                                 ? 'задачи'
                                 : 'задач'}
                             </span>
-                            <span className="text-[10.5px] font-semibold text-[#E2DDFF] shrink-0">
+                            <span className="text-[10.5px] font-semibold text-white/90 shrink-0">
                               {mSubsDone}/{mSubs.length} шагов
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#D7D2FF]/85 truncate mt-0.5">
+                          <div className="text-[11px] text-white/80 truncate mt-0.5">
                             {topTask ? topTask.title : 'Все задачи выполнены'}
                           </div>
                         </div>
@@ -921,33 +921,33 @@ export function App() {
                 <div className="space-y-3.5 min-w-0">
                   {/* Активные задачи Card */}
                   <section
-                    className="card-surface rounded-2xl px-5 py-4 animate-fade-slide-up"
+                    className="card-surface rounded-[24px] px-5 py-4 animate-fade-slide-up"
                     style={{ animationDelay: '80ms' }}
                   >
                     <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h2 className="text-[15.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
+                          <h2 className="text-[16px] font-semibold text-[#1C1C1E] tracking-[-0.02em]">
                             Активные задачи
                           </h2>
-                          <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[11.5px] font-semibold bg-[#F2F0FF] text-[#6355E8] tabular-nums">
+                          <span className="inline-flex items-center justify-center min-w-[22px] h-[20px] px-1.5 rounded-full text-[11.5px] font-semibold bg-[#007AFF]/12 text-[#007AFF] tabular-nums">
                             {filteredTodayTasks.length}
                           </span>
                         </div>
-                        <p className="text-[12px] text-[#83829A] mt-0.5">
-                          По приоритету и срокам. Нажмите на задачу, чтобы управлять подзадачами.
+                        <p className="text-[12px] text-[#6E6E73] mt-0.5">
+                          По приоритету и срокам. Нажмите на задачу для подзадач и ссылок.
                         </p>
                       </div>
 
                       <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
-                        {/* Inline member quick filter (visible on mobile too!) */}
-                        <div className="flex items-center bg-[#F4F4FA] p-0.5 rounded-full overflow-x-auto">
+                        {/* iOS Segmented Control for member quick filter */}
+                        <div className="flex items-center bg-black/[0.05] p-0.5 rounded-full overflow-x-auto">
                           <button
                             onClick={() => setHeroFilterMember('all')}
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                               heroFilterMember === 'all'
-                                ? 'bg-white text-[#17162E] shadow-2xs'
-                                : 'text-[#73728A] hover:text-[#17162E]'
+                                ? 'bg-white text-[#1C1C1E] shadow-xs'
+                                : 'text-[#6E6E73] hover:text-[#1C1C1E]'
                             }`}
                           >
                             Все
@@ -956,10 +956,10 @@ export function App() {
                             <button
                               key={m.id}
                               onClick={() => setHeroFilterMember(m.id)}
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                                 heroFilterMember === m.id
-                                  ? 'bg-white text-[#6355E8] shadow-2xs'
-                                  : 'text-[#73728A] hover:text-[#17162E]'
+                                  ? 'bg-white text-[#007AFF] shadow-xs'
+                                  : 'text-[#6E6E73] hover:text-[#1C1C1E]'
                               }`}
                             >
                               {m.name}
@@ -969,7 +969,7 @@ export function App() {
 
                         <button
                           onClick={() => setActiveSection('tasks')}
-                          className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[#6C6B84] hover:text-[#6355E8] transition-colors shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#007AFF] hover:text-[#0066D6] transition-colors shrink-0 cursor-pointer"
                         >
                           <span>Все {activeTasksSorted.length}</span>
                           <ChevronRight size={14} />
@@ -977,17 +977,17 @@ export function App() {
                       </div>
                     </div>
 
-                    {/* Inline 2-second Quick-Add Bar */}
+                    {/* Inline 2-second Quick-Add Glass Bar */}
                     <form
                       onSubmit={handleQuickAddSubmit}
-                      className="mb-3 flex flex-wrap sm:flex-nowrap items-center gap-2 p-1.5 rounded-xl bg-[#F8F8FD] border border-[#EAEAF5] focus-within:border-[#6355E8]/50 focus-within:bg-white transition-all"
+                      className="mb-3 flex flex-wrap sm:flex-nowrap items-center gap-2 p-1.5 rounded-[16px] bg-white/65 border border-white/90 shadow-[inset_0_1px_2px_rgba(0,0,0,0.03)] focus-within:border-[#007AFF]/50 focus-within:bg-white/90 transition-all"
                     >
                       <input
                         type="text"
                         value={quickTitle}
                         onChange={(e) => setQuickTitle(e.target.value)}
                         placeholder="+ Быстро добавить задачу и нажать Enter..."
-                        className="flex-1 min-w-[160px] bg-transparent px-2 py-1 text-[12.5px] text-[#17162E] placeholder:text-[#9695AD] focus:outline-none"
+                        className="flex-1 min-w-[160px] bg-transparent px-2.5 py-1 text-[13px] text-[#1C1C1E] placeholder:text-[#8E8E93] focus:outline-none"
                       />
                       <div className="flex items-center gap-1 shrink-0">
                         {heroFilterMember === 'all' &&
@@ -1006,10 +1006,10 @@ export function App() {
                                       : [...prev, m.id]
                                   )
                                 }
-                                className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                                   active
-                                    ? 'bg-[#6355E8] text-white'
-                                    : 'bg-white text-[#7D7C94] border border-[#E6E6F2] hover:text-[#17162E]'
+                                    ? 'bg-[#007AFF] text-white shadow-2xs'
+                                    : 'bg-black/[0.045] text-[#6E6E73] hover:text-[#1C1C1E]'
                                 }`}
                               >
                                 {m.name}
@@ -1019,14 +1019,14 @@ export function App() {
                         <button
                           type="button"
                           onClick={() => setQuickDueOffset((p) => (p === 0 ? 1 : 0))}
-                          className="px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-white border border-[#E6E6F2] text-[#5B5A73] hover:border-[#CFCBF2] cursor-pointer"
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/[0.045] text-[#3A3A3C] hover:bg-black/[0.08] cursor-pointer"
                         >
                           {quickDueOffset === 0 ? 'Сегодня' : 'Завтра'}
                         </button>
                         <button
                           type="submit"
                           disabled={!quickTitle.trim()}
-                          className="h-[26px] px-2.5 rounded-lg bg-[#6355E8] hover:bg-[#5345D8] disabled:opacity-35 text-white text-[11px] font-semibold cursor-pointer transition-all"
+                          className="h-[28px] px-3 rounded-full bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-35 text-white text-[11.5px] font-semibold cursor-pointer transition-all"
                         >
                           Добавить
                         </button>
@@ -1130,7 +1130,7 @@ export function App() {
                                         onClick={() =>
                                           handleUpdateTask({ ...task, status: 'in_progress' })
                                         }
-                                        className="h-[31px] px-2.5 rounded-[9px] text-[11.5px] font-semibold text-[#5345D8] bg-[#F3F0FF] hover:bg-[#E7E2FF] flex items-center gap-1 transition-all cursor-pointer"
+                                        className="h-[31px] px-3 rounded-full text-[11.5px] font-semibold text-[#007AFF] bg-[#007AFF]/10 hover:bg-[#007AFF]/16 flex items-center gap-1 transition-all cursor-pointer active:scale-95"
                                       >
                                         <Play size={11} className="fill-current" />
                                         В работу
@@ -1140,12 +1140,12 @@ export function App() {
                                     <button
                                       onClick={() => handleCompleteTask(task)}
                                       disabled={isCompleting}
-                                      className={`min-w-[76px] h-[31px] px-3 rounded-[9px] text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer ${
+                                      className={`min-w-[78px] h-[31px] px-3.5 rounded-full text-[12px] font-semibold transition-all duration-300 flex items-center justify-center gap-1 cursor-pointer active:scale-95 ${
                                         isCompleting
-                                          ? 'bg-[#10B981] text-white shadow-[0_4px_12px_rgba(16,185,129,0.34)] scale-[1.02]'
+                                          ? 'bg-[#34C759] text-white shadow-[0_4px_14px_rgba(52,199,89,0.4)] scale-[1.03]'
                                           : isReadyForDone || task.status === 'in_progress'
-                                          ? 'bg-[#6355E8] hover:bg-[#5345D8] text-white shadow-[0_2px_8px_rgba(99,85,232,0.28)]'
-                                          : 'text-[#3C3B57] bg-white border border-[#E2E2F0] hover:border-[#CFCBF2] hover:bg-[#F7F6FD]'
+                                          ? 'bg-[#007AFF] hover:bg-[#0066D6] text-white shadow-[0_4px_12px_rgba(0,122,255,0.34)]'
+                                          : 'text-[#1C1C1E] bg-white/80 border border-black/[0.08] hover:bg-white'
                                       }`}
                                     >
                                       {isCompleting ? (
@@ -1162,7 +1162,7 @@ export function App() {
                                       onClick={() => handleDeleteTask(task.id)}
                                       title="Удалить задачу"
                                       aria-label="Удалить задачу"
-                                      className="w-[30px] h-[31px] rounded-[9px] text-[#A2A1B8] hover:text-[#E11D48] hover:bg-[#FFF1F2] flex items-center justify-center transition-colors cursor-pointer"
+                                      className="w-[30px] h-[31px] rounded-full text-[#8E8E93] hover:text-[#FF3B30] hover:bg-[#FF3B30]/10 flex items-center justify-center transition-colors cursor-pointer"
                                     >
                                       <Trash2 size={14} />
                                     </button>
@@ -1194,17 +1194,17 @@ export function App() {
                   className="space-y-3.5 animate-fade-slide-up"
                   style={{ animationDelay: '115ms' }}
                 >
-                  {/* Проекты · прогресс Card (replaces duplicate Today deadlines) */}
-                  <section className="card-surface rounded-2xl px-5 py-4">
+                  {/* Проекты · прогресс Glass Card */}
+                  <section className="card-surface rounded-[24px] px-5 py-4">
                     <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-[14.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
+                      <h3 className="text-[15px] font-semibold text-[#1C1C1E] tracking-[-0.02em]">
                         Проекты · прогресс
                       </h3>
                       <button
                         onClick={() => setNewProjectOpen(true)}
-                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#6355E8] hover:text-[#4F42D6] cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#007AFF] hover:text-[#0066D6] cursor-pointer"
                       >
-                        <Plus size={12} strokeWidth={2.6} />
+                        <Plus size={13} strokeWidth={2.6} />
                         Проект
                       </button>
                     </div>
@@ -1269,25 +1269,25 @@ export function App() {
           )}
         </div>
 
-        {/* Floating Dark Confirmation Toast */}
+        {/* Dynamic Island-style Floating Frosted Toast */}
         {toast && (
-          <div className="fixed bottom-[76px] lg:bottom-5 left-1/2 z-[60] animate-toast-up w-[calc(100vw-24px)] sm:w-auto max-w-[420px]">
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#19173B] text-white shadow-[0_18px_40px_-8px_rgba(20,17,58,0.55)] border border-white/10 sm:min-w-[300px]">
-              <div className="w-6 h-6 rounded-full bg-[#10B981]/20 text-[#34D399] flex items-center justify-center shrink-0">
+          <div className="fixed bottom-[86px] lg:bottom-6 left-1/2 z-[60] animate-toast-up w-[calc(100vw-28px)] sm:w-auto max-w-[420px]">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-full bg-[#1C1C1E]/88 backdrop-blur-2xl text-white shadow-[0_18px_42px_-10px_rgba(0,0,0,0.45)] border border-white/15 sm:min-w-[300px]">
+              <div className="w-6 h-6 rounded-full bg-[#34C759]/22 text-[#34C759] flex items-center justify-center shrink-0">
                 <Check size={14} strokeWidth={2.8} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-[12.5px] font-semibold leading-tight text-white">
                   {toast.title}
                 </div>
-                <div className="text-[11px] text-[#B8B4DB] leading-tight mt-0.5 truncate">
+                <div className="text-[11px] text-white/70 leading-tight mt-0.5 truncate">
                   {toast.subtitle}
                 </div>
               </div>
               {toast.undoTask && (
                 <button
                   onClick={handleUndoToast}
-                  className="text-[12px] font-semibold text-[#A79BFF] hover:text-white pl-2 transition-colors cursor-pointer shrink-0"
+                  className="text-[12px] font-semibold text-[#409CFF] hover:text-white pl-2 transition-colors cursor-pointer shrink-0"
                 >
                   Отменить
                 </button>
@@ -1296,18 +1296,18 @@ export function App() {
           </div>
         )}
 
-        {/* Mobile Bottom Navigation Bar */}
-        <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8E7F4] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_-12px_rgba(23,22,46,0.12)]">
-          <div className="grid grid-cols-5 items-center max-w-[480px] mx-auto">
+        {/* Signature iOS 26 Floating Liquid Glass Pill Bottom Tab Bar */}
+        <nav className="lg:hidden fixed bottom-3 inset-x-3 z-30 ios-glass-pill rounded-[30px] px-2 py-1.5">
+          <div className="grid grid-cols-5 items-center max-w-[460px] mx-auto">
             <button
               onClick={() => {
                 setActiveSection('today');
                 setActiveProjectId(null);
               }}
-              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
+              className={`flex flex-col items-center gap-0.5 py-1.5 rounded-full transition-all cursor-pointer active:scale-95 ${
                 activeSection === 'today' && !activeProjectId
-                  ? 'text-[#6355E8]'
-                  : 'text-[#83829A]'
+                  ? 'bg-[#007AFF]/12 text-[#007AFF]'
+                  : 'text-[#6E6E73]'
               }`}
             >
               <Sun size={19} strokeWidth={activeSection === 'today' ? 2.2 : 1.8} />
@@ -1319,14 +1319,14 @@ export function App() {
                 setActiveSection('tasks');
                 setActiveProjectId(null);
               }}
-              className={`relative flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
-                activeSection === 'tasks' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              className={`relative flex flex-col items-center gap-0.5 py-1.5 rounded-full transition-all cursor-pointer active:scale-95 ${
+                activeSection === 'tasks' ? 'bg-[#007AFF]/12 text-[#007AFF]' : 'text-[#6E6E73]'
               }`}
             >
               <ListTodo size={19} strokeWidth={activeSection === 'tasks' ? 2.2 : 1.8} />
               <span className="text-[10px] font-semibold">Задачи</span>
               {activeTasksSorted.length > 0 && (
-                <span className="absolute top-0.5 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-[#6355E8] text-white text-[9px] font-bold flex items-center justify-center">
+                <span className="absolute top-0.5 right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#007AFF] text-white text-[9.5px] font-bold flex items-center justify-center shadow-xs">
                   {activeTasksSorted.length}
                 </span>
               )}
@@ -1342,7 +1342,7 @@ export function App() {
                   })
                 }
                 aria-label="Новая задача"
-                className="w-11 h-11 -mt-4 rounded-2xl bg-[#6355E8] hover:bg-[#5345D8] text-white flex items-center justify-center shadow-[0_8px_20px_-4px_rgba(99,85,232,0.55)] cursor-pointer active:scale-95 transition-transform"
+                className="w-11 h-11 rounded-full bg-[#007AFF] hover:bg-[#0066D6] text-white flex items-center justify-center shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_8px_20px_-4px_rgba(0,122,255,0.58)] cursor-pointer active:scale-90 transition-transform"
               >
                 <Plus size={22} strokeWidth={2.5} />
               </button>
@@ -1353,8 +1353,8 @@ export function App() {
                 setActiveSection('team');
                 setActiveProjectId(null);
               }}
-              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
-                activeSection === 'team' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              className={`flex flex-col items-center gap-0.5 py-1.5 rounded-full transition-all cursor-pointer active:scale-95 ${
+                activeSection === 'team' ? 'bg-[#007AFF]/12 text-[#007AFF]' : 'text-[#6E6E73]'
               }`}
             >
               <Users size={19} strokeWidth={activeSection === 'team' ? 2.2 : 1.8} />
@@ -1366,8 +1366,8 @@ export function App() {
                 setActiveSection('analytics');
                 setActiveProjectId(null);
               }}
-              className={`flex flex-col items-center gap-0.5 py-1 rounded-xl cursor-pointer ${
-                activeSection === 'analytics' ? 'text-[#6355E8]' : 'text-[#83829A]'
+              className={`flex flex-col items-center gap-0.5 py-1.5 rounded-full transition-all cursor-pointer active:scale-95 ${
+                activeSection === 'analytics' ? 'bg-[#007AFF]/12 text-[#007AFF]' : 'text-[#6E6E73]'
               }`}
             >
               <BarChart3 size={19} strokeWidth={activeSection === 'analytics' ? 2.2 : 1.8} />

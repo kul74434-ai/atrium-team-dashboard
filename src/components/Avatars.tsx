@@ -4,19 +4,19 @@ import { AlertTriangle, CheckCircle2, FolderKanban } from 'lucide-react';
 export function AtriumLogoMark({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <div
-      className={`${className} rounded-[9px] flex items-center justify-center shrink-0 shadow-sm`}
+      className={`${className} rounded-[10px] flex items-center justify-center shrink-0`}
       style={{
-        background: 'linear-gradient(145deg, #7466F8 0%, #5042D6 100%)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 12px rgba(79,66,214,0.35)',
+        background: 'linear-gradient(150deg, #3294FF 0%, #007AFF 58%, #5856D6 100%)',
+        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.45), 0 6px 14px -4px rgba(0,122,255,0.42)',
       }}
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
         <path
           d="M12 3.5L4.5 20H8.3L12 11.6L15.7 20H19.5L12 3.5Z"
           fill="white"
-          fillOpacity="0.96"
+          fillOpacity="0.98"
         />
-        <circle cx="12" cy="17.2" r="2.1" fill="#C4BCFF" />
+        <circle cx="12" cy="17.2" r="2.1" fill="#CBE5FF" />
       </svg>
     </div>
   );

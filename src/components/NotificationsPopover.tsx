@@ -50,7 +50,7 @@ export function NotificationsPopover({
   return (
     <div
       ref={panelRef}
-      className="animate-popover-in fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[62px] sm:top-[calc(100%+10px)] z-50 sm:w-[376px] bg-white rounded-2xl border border-[#E8E7F4] shadow-[0_20px_56px_-14px_rgba(24,18,74,0.24)] overflow-hidden"
+      className="ios-glass-sheet animate-popover-in fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[64px] sm:top-[calc(100%+10px)] z-50 sm:w-[376px] rounded-[24px] overflow-hidden"
     >
       {/* Header */}
       <div className="px-4 pt-4 pb-3 flex items-center justify-between">

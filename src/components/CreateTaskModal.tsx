@@ -130,7 +130,7 @@ export function CreateTaskModal({
         aria-modal="true"
         aria-label="Новая задача"
         onSubmit={handleSubmit}
-        className="animate-modal-in w-full max-w-[560px] bg-white rounded-t-2xl sm:rounded-2xl shadow-[0_24px_70px_-15px_rgba(24,18,74,0.36)] border border-[#E7E6F4] overflow-hidden flex flex-col max-h-[92vh]"
+        className="ios-glass-sheet animate-modal-in w-full max-w-[560px] rounded-t-[28px] sm:rounded-[26px] overflow-hidden flex flex-col max-h-[92vh]"
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#EFEFF8] flex items-center justify-between">
@@ -380,7 +380,7 @@ export function CreateTaskModal({
           <button
             type="submit"
             disabled={!title.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-[12.5px] font-semibold text-white bg-[#6355E8] hover:bg-[#5345D8] disabled:opacity-45 shadow-[0_4px_14px_rgba(99,85,232,0.3)] transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[13px] font-semibold text-white bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-45 shadow-[0_6px_16px_-4px_rgba(0,122,255,0.45)] transition-all cursor-pointer"
           >
             <Plus size={14} strokeWidth={2.5} />
             Поставить задачу

@@ -65,15 +65,15 @@ export function WeeklyTasksChart({
   const activePoint = hoveredIdx !== null ? days[hoveredIdx] : days[days.length - 1];
 
   return (
-    <div className="card-surface rounded-2xl px-5 py-4 flex flex-col justify-between h-full">
+    <div className="card-surface rounded-[24px] px-5 py-4 flex flex-col justify-between h-full">
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] font-medium text-[#6F6E85]">
+          <span className="text-[12.5px] font-semibold text-[#6E6E73]">
             Выполнено задач · 7 дней
           </span>
           <button
             onClick={onOpenAnalytics}
-            className="text-[12px] font-medium text-[#7C7B93] hover:text-[#5B4CE2] transition-colors cursor-pointer"
+            className="text-[12px] font-semibold text-[#007AFF] hover:text-[#0066D6] transition-colors cursor-pointer"
           >
             Аналитика
           </button>
@@ -81,18 +81,18 @@ export function WeeklyTasksChart({
 
         <div className="mt-2 flex items-baseline gap-2.5 flex-wrap">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-[28px] leading-none font-bold tracking-[-0.03em] text-[#17162E] tabular-nums">
+            <span className="text-[28px] leading-none font-bold tracking-[-0.03em] text-[#1C1C1E] tabular-nums">
               {animatedTotal}
             </span>
-            <span className="text-[13px] font-medium text-[#7D7C94]">задач</span>
+            <span className="text-[13px] font-medium text-[#6E6E73]">задач</span>
           </div>
 
           {totalCompleted > 0 ? (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#F3F0FF] text-[#6355E8]">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#007AFF]/12 text-[#007AFF]">
               {onTimePct}% вовремя
             </span>
           ) : (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#F4F4FA] text-[#83829A]">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-black/[0.045] text-[#8E8E93]">
               Нет закрытых за 7 дн.
             </span>
           )}
@@ -101,8 +101,8 @@ export function WeeklyTasksChart({
 
       {/* Bar chart */}
       <div className="mt-3 relative">
-        <div className="flex items-center justify-end gap-1.5 text-[11px] font-medium text-[#6B6A82] mb-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#6355E8] shrink-0" />
+        <div className="flex items-center justify-end gap-1.5 text-[11px] font-medium text-[#6E6E73] mb-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#007AFF] shrink-0" />
           <span className="truncate">
             {activePoint.dateLabel} · {activePoint.completed} выполнено
             {activePoint.completed > 0 ? `, ${activePoint.onTime} в срок` : ''}
@@ -111,7 +111,7 @@ export function WeeklyTasksChart({
 
         <div className="relative">
           <div
-            className="absolute left-0 right-0 border-t border-dashed border-[#DFDFEE] pointer-events-none"
+            className="absolute left-0 right-0 border-t border-dashed border-black/[0.08] pointer-events-none"
             style={{ top: '44%' }}
           />
 
@@ -125,12 +125,12 @@ export function WeeklyTasksChart({
               const isToday = item.isToday;
               const barFill =
                 item.completed === 0
-                  ? '#E8E8F4'
+                  ? 'rgba(0, 0, 0, 0.06)'
                   : isToday
-                  ? 'linear-gradient(180deg, #6E60F5 0%, #5748DF 100%)'
+                  ? 'linear-gradient(180deg, #3294FF 0%, #007AFF 100%)'
                   : isHovered
-                  ? 'linear-gradient(180deg, #8F84F7 0%, #7567EE 100%)'
-                  : 'linear-gradient(180deg, #C7C1FC 0%, #B4ACFA 100%)';
+                  ? 'linear-gradient(180deg, #5AC8FA 0%, #007AFF 100%)'
+                  : 'linear-gradient(180deg, rgba(0, 122, 255, 0.42) 0%, rgba(0, 122, 255, 0.28) 100%)';
 
               return (
                 <div
@@ -139,23 +139,23 @@ export function WeeklyTasksChart({
                   onMouseLeave={() => setHoveredIdx(null)}
                   className="flex flex-col items-center h-full justify-end group cursor-pointer"
                 >
-                  <div className="w-full max-w-[26px] h-[64px] bg-[#F3F3F9] rounded-[8px] flex items-end overflow-hidden p-[1px]">
+                  <div className="w-full max-w-[26px] h-[64px] bg-black/[0.035] rounded-full flex items-end overflow-hidden p-[2px]">
                     <div
-                      className="w-full rounded-[7px] animate-bar-grow transition-all duration-300"
+                      className="w-full rounded-full animate-bar-grow transition-all duration-300"
                       style={{
                         height: `${pct}%`,
                         background: barFill,
                         animationDelay: `${100 + idx * 40}ms`,
                         boxShadow:
                           isToday && item.completed > 0
-                            ? '0 3px 10px rgba(99, 85, 232, 0.34)'
+                            ? '0 4px 12px rgba(0, 122, 255, 0.38)'
                             : undefined,
                       }}
                     />
                   </div>
                   <span
                     className={`mt-1.5 text-[10px] font-medium transition-colors ${
-                      isToday || isHovered ? 'text-[#5A4CE0] font-semibold' : 'text-[#9B9AB0]'
+                      isToday || isHovered ? 'text-[#007AFF] font-semibold' : 'text-[#8E8E93]'
                     }`}
                   >
                     {item.day}
@@ -281,16 +281,16 @@ export function OnTimeSlaCard({ tasks }: { tasks: TaskItem[] }) {
   const animatedPct = useCountUp(pct, 600);
 
   const segments: DonutSegment[] = [
-    { key: 'ontime', label: 'В срок', value: onTimeDone, color: '#6355E8' },
-    { key: 'risk', label: 'Горят сегодня', value: dueTodayActive, color: '#F59E0B' },
-    { key: 'late', label: 'Просрочено', value: lateTotal, color: '#EF4444' },
+    { key: 'ontime', label: 'В срок', value: onTimeDone, color: '#007AFF' },
+    { key: 'risk', label: 'Горят сегодня', value: dueTodayActive, color: '#FF9500' },
+    { key: 'late', label: 'Просрочено', value: lateTotal, color: '#FF3B30' },
   ];
 
   return (
-    <div className="card-surface rounded-2xl px-5 py-4 flex flex-col justify-between h-full">
+    <div className="card-surface rounded-[24px] px-5 py-4 flex flex-col justify-between h-full">
       <div className="flex items-center justify-between">
-        <span className="text-[12.5px] font-medium text-[#6F6E85]">Выполнение в срок</span>
-        <span className="text-[11px] font-medium text-[#7C7B93] bg-[#F4F4FA] px-2.5 py-0.5 rounded-full">
+        <span className="text-[12.5px] font-semibold text-[#6E6E73]">Выполнение в срок</span>
+        <span className="text-[11px] font-semibold text-[#6E6E73] bg-black/[0.045] px-2.5 py-0.5 rounded-full">
           Реально
         </span>
       </div>
@@ -348,9 +348,9 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
   const animatedProgress = useCountUp(progressPct, 600);
 
   const statusSegments: DonutSegment[] = [
-    { key: 'done', label: 'Готово', value: doneTasks.length, color: '#6355E8' },
-    { key: 'work', label: 'В работе', value: inProgressCount, color: '#F59E0B' },
-    { key: 'todo', label: 'К выполнению', value: todoCount, color: '#D7D7E6' },
+    { key: 'done', label: 'Готово', value: doneTasks.length, color: '#34C759' },
+    { key: 'work', label: 'В работе', value: inProgressCount, color: '#007AFF' },
+    { key: 'todo', label: 'К выполнению', value: todoCount, color: '#D1D1D6' },
   ];
 
   // Real completed task durations ordered chronologically
@@ -407,14 +407,14 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
       : coords[coords.length - 1] ?? null;
 
   return (
-    <div className="card-surface rounded-2xl px-5 py-4 flex flex-col justify-between">
+    <div className="card-surface rounded-[24px] px-5 py-4 flex flex-col justify-between">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-[14.5px] font-semibold text-[#17162E] tracking-[-0.01em]">
+        <h3 className="text-[15px] font-semibold text-[#1C1C1E] tracking-[-0.02em]">
           Пульс команды
         </h3>
-        <span className="text-[11px] font-medium text-[#8C8BA3] flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />
+        <span className="text-[11px] font-medium text-[#8E8E93] flex items-center gap-1.5">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#34C759]" />
           Live · 3 чел.
         </span>
       </div>
@@ -497,8 +497,8 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
             >
               <defs>
                 <linearGradient id="timeSparkFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6355E8" stopOpacity="0.18" />
-                  <stop offset="100%" stopColor="#6355E8" stopOpacity="0.0" />
+                  <stop offset="0%" stopColor="#007AFF" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#007AFF" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
 
@@ -507,7 +507,7 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
                 y1={targetY}
                 x2={W - padX}
                 y2={targetY}
-                stroke="#D8D8EA"
+                stroke="rgba(0,0,0,0.12)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
@@ -516,7 +516,7 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
                 y={targetY - 3}
                 textAnchor="end"
                 fontSize="8.5"
-                fill="#9B9AB0"
+                fill="#8E8E93"
                 fontWeight="500"
               >
                 6ч цель
@@ -526,8 +526,8 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
               <path
                 d={linePath}
                 fill="none"
-                stroke="#6355E8"
-                strokeWidth="2.1"
+                stroke="#007AFF"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -538,14 +538,14 @@ export function TeamPulseCard({ tasks }: { tasks: TaskItem[] }) {
                     cx={activePoint.x}
                     cy={activePoint.y}
                     r="6.5"
-                    fill="#6355E8"
-                    fillOpacity="0.16"
+                    fill="#007AFF"
+                    fillOpacity="0.18"
                   />
                   <circle
                     cx={activePoint.x}
                     cy={activePoint.y}
-                    r="3.2"
-                    fill="#6355E8"
+                    r="3.3"
+                    fill="#007AFF"
                     stroke="#FFFFFF"
                     strokeWidth="1.5"
                   />

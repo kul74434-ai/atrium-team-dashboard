@@ -121,7 +121,7 @@ export function CommandPalette({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-modal-in w-full max-w-[600px] max-h-[84vh] flex flex-col bg-white rounded-2xl shadow-[0_24px_70px_-15px_rgba(24,18,74,0.34)] border border-[#E7E6F4] overflow-hidden">
+      <div className="ios-glass-sheet animate-modal-in w-full max-w-[600px] max-h-[84vh] flex flex-col rounded-[26px] overflow-hidden">
         {/* Search Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[#EFEFF8]">
           <div className="w-7 h-7 rounded-lg bg-[#F2F0FF] text-[#6355E8] flex items-center justify-center shrink-0">
